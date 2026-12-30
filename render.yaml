@@ -1,0 +1,23 @@
+# Initial hosting deploy only. This Blueprint deliberately cannot connect to
+# Trackiha, send mail, create parcels or enable any live commerce features.
+services:
+  - type: web
+    name: casa-djijou-api
+    runtime: node
+    rootDir: backend
+    plan: free
+    autoDeployTrigger: 'off'
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run start:hosted
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: '24.17.0'
+      - key: HOST
+        value: '0.0.0.0'
+      - key: CASA_HOSTED_MODE
+        value: locked
+      - key: CASA_EDGE_PROXY_SECRET
+        sync: false

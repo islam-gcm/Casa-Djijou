@@ -1,0 +1,60 @@
+import { z } from "zod";
+import type { QueryExecutor } from "./trackiha-source.model.js";
+
+const page = z.string().regex(/^(0|[1-9]\d{0,4})$/).transform(Number);
+const slug = z.string().min(1).max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+const money = z.string().regex(/^(?:0|[1-9]\d{0,8})(?:\.\d{1,2})?$/);
+const optionFacet = z.string().trim().min(1).max(120);
+const publicProduct = z.object({ id: z.string().uuid(), slug, locale: z.enum(["fr", "ar", "en"]), name: z.string().min(1), description: z.string().nullable(),
+  categories: z.array(z.object({ slug, name: z.string().min(1) }).strict()),
+  images: z.array(z.object({ url: z.string().url(), alt_text: z.string().nullable(), sort_order: z.number().int().nonnegative() }).strict()),
+  variants: z.array(z.object({ id: z.string().uuid(), options: z.array(z.object({ type: z.string(), label: z.string(), code: z.string() }).strict()),
+    sell_price_dzd: money, base_sell_price_dzd: money, sale_discount_dzd: money, on_sale: z.boolean(),
+    availability: z.object({ in_stock: z.boolean(), total_quantity: z.string().regex(/^\d+(?:\.\d{1,3})?$/) }).strict(), observed_at: z.string().datetime({ offset: true }) }).strict()).min(1) }).strict();
+export const publicBrowseQuery = z.object({
+  locale: z.enum(["fr", "ar", "en"]).default("fr"),
+  limit: page.optional().transform(v => v ?? 24).pipe(z.number().int().min(1).max(100)),
+  offset: page.optional().transform(v => v ?? 0).pipe(z.number().int().min(0).max(10000)),
+  q: z.string().trim().max(120).optional(), category: slug.optional(),
+  available: z.enum(["true", "false"]).optional().transform(v => v === undefined ? undefined : v === "true"),
+  minPrice: money.optional(), maxPrice: money.optional(), sale: z.enum(["true", "false"]).optional().transform(v => v === undefined ? undefined : v === "true"),
+  sort: z.enum(["name", "price_asc", "price_desc", "newest"]).default("name"),
+  options: z.string().max(600).optional(),
+}).strict().superRefine((v, ctx) => {
+  if (v.minPrice !== undefined && v.maxPrice !== undefined && Number(v.minPrice) > Number(v.maxPrice)) ctx.addIssue({ code: "custom", message: "minPrice exceeds maxPrice" });
+  if (v.options !== undefined && !parseOptions(v.options)) ctx.addIssue({ code: "custom", path: ["options"], message: "Invalid option facets" });
+});
+export type PublicBrowseQuery = z.infer<typeof publicBrowseQuery>;
+
+// A commerce-schema definer read contract performs filtering, descendant
+// expansion, variant predicate intersection, count, and page selection in one
+// statement/snapshot. Caller values are all parameters; limits are rechecked.
+export const PUBLIC_BROWSE_SQL = `SELECT commerce.browse_public_catalog(
+ $1::uuid,$2::text,$3::text,$4::integer,$5::integer,$6::text,$7::boolean,
+ $8::numeric,$9::numeric,$10::boolean,$11::text,$12::jsonb,$13::text) AS result`;
+
+export const readPublicBrowse = async (db: QueryExecutor, storeId: string, query: PublicBrowseQuery, productSlug: string | null = null): Promise<unknown> => {
+  const optionFilters = query.options ? parseOptions(query.options) : [];
+  if (!optionFilters) throw new Error("invalid options");
+  const { rows } = await db.query<{ result: unknown }>(PUBLIC_BROWSE_SQL, [storeId, query.locale, query.q ?? null,
+    query.limit, query.offset, query.category ?? null, query.available ?? null, query.minPrice ?? null,
+    query.maxPrice ?? null, query.sale ?? null, query.sort, JSON.stringify(optionFilters), productSlug]);
+  if (!rows[0] || !isPublicPage(rows[0].result)) throw new Error("invalid browse result");
+  return rows[0].result;
+};
+
+const parseOptions = (value: string): Array<{ type: string; code: string }> | null => {
+  try {
+    const parsed: unknown = JSON.parse(value);
+    const result = z.array(z.object({ type: optionFacet, code: optionFacet }).strict()).max(8).safeParse(parsed);
+    if (!result.success || new Set(result.data.map(v => v.type)).size !== result.data.length) return null;
+    return result.data;
+  } catch { return null; }
+};
+const isPublicPage = (value: unknown): value is Record<string, unknown> => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const v = value as Record<string, unknown>;
+  const schema = z.object({ items: z.array(publicProduct), page: z.object({ limit: z.number().int().min(1).max(100), offset: z.number().int().min(0).max(10000),
+    total: z.number().int().nonnegative(), hasMore: z.boolean(), nextOffset: z.number().int().nullable() }).strict() }).strict();
+  return schema.safeParse(value).success;
+};

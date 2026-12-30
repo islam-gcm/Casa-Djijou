@@ -1,0 +1,101 @@
+/* Casa Djijou's horizontal reveal: no vertical lift or brightness jump.
+   The two colour layers meet along the moving edge; text stays in place. */
+:where(#main,.store-header,.store-drawer,.store-footer,.privacy-notice) .button:is(.button,.primary,.secondary) {
+  --cta-rest: var(--surface);
+  --cta-hover: var(--accent);
+  --cta-text: var(--ink);
+  --cta-hover-text: var(--accent-ink);
+  --cta-border: var(--line);
+  --cta-hover-border: var(--accent);
+  background-color: transparent;
+  background-image: linear-gradient(var(--cta-rest),var(--cta-rest)),linear-gradient(var(--cta-hover),var(--cta-hover));
+  background-repeat: no-repeat;
+  background-position: right center,left center;
+  background-size: 100% 100%,0% 100%;
+  border: 1px solid var(--cta-border);
+  color: var(--cta-text);
+  transition: background-size .44s cubic-bezier(.77,.12,.16,.87),color .44s ease,border-color .44s ease;
+  transform: none;
+  filter: none;
+}
+:where(#main,.store-header,.store-drawer,.store-footer,.privacy-notice) .button.primary {
+  --cta-rest:var(--accent);--cta-hover:transparent;
+  --cta-text:var(--accent-ink);--cta-hover-text:var(--accent);
+  --cta-border:var(--accent);--cta-hover-border:var(--accent);
+  background-color:transparent;
+}
+:where(#main,.store-header,.store-drawer,.store-footer,.privacy-notice) .button.secondary {
+  background-color:transparent;
+}
+:where(#main,.store-header,.store-drawer,.store-footer,.privacy-notice) .button:focus-visible:not(:disabled) {
+  background-size:0% 100%,100% 100%;color:var(--cta-hover-text);border-color:var(--cta-hover-border);
+}
+@media(hover:hover) and (pointer:fine) {
+  :where(#main,.store-header,.store-drawer,.store-footer,.privacy-notice) .button:hover:not(:disabled) {
+    background-size:0% 100%,100% 100%;color:var(--cta-hover-text);border-color:var(--cta-hover-border);transform:none;filter:none;
+  }
+}
+[dir=rtl] :where(#main,.store-header,.store-drawer,.store-footer,.privacy-notice) .button {background-position:left center,right center;}
+.hero-button {
+  border:1px solid #f8f2e8;
+  background-color:transparent;
+  background-image:linear-gradient(#f8f2e8,#f8f2e8);
+  background-position:right center;
+  background-repeat:no-repeat;
+  background-size:100% 100%;
+  transition:background-size .44s cubic-bezier(.77,.12,.16,.87),color .44s ease;
+}
+.hero-button:before {display:none;}
+.hero-button:focus-visible {background-size:0% 100%;color:#fffdf7;}
+@media(hover:hover) and (pointer:fine){.hero-button:hover {background-size:0% 100%;color:#fffdf7;}}
+[dir=rtl] .hero-button{background-position:left center;}
+@media(prefers-reduced-motion:reduce){
+  :where(#main,.store-header,.store-drawer,.store-footer,.privacy-notice) .button,.hero-button,.hero-button svg{transition:none;}
+  .hero-button:hover svg,[dir=rtl] .hero-button:hover svg{transform:none;}
+}
+.footer-socials{display:flex;flex-wrap:wrap;gap:16px;margin-top:14px;font-size:.8rem}
+.footer-socials a{display:inline-flex;align-items:center;gap:4px;border-bottom:1px solid transparent;padding:3px 0;transition:border-color .2s}
+.footer-socials a:hover{border-color:currentColor}
+/* A single travelling edge on the empty-bag CTA; the label changes contrast
+   at that same edge, without translating or fading the whole word. */
+@property --bag-reveal {
+  syntax: '<percentage>';
+  initial-value: 0%;
+  inherits: true;
+}
+:where(#main,.store-drawer) .button.primary.button-sweep {
+  --bag-reveal: 0%;
+  --bag-sweep-direction: to right;
+  padding-inline:0;
+  background-image: linear-gradient(var(--bag-sweep-direction),
+    transparent var(--bag-reveal),var(--cta-rest) var(--bag-reveal));
+  background-size:100% 100%;
+  background-position:center;
+  transition:--bag-reveal .52s cubic-bezier(.55,.05,.24,.96);
+}
+:where(#main,.store-drawer) .button.primary.button-sweep > span {
+  display:block;
+  padding-inline:1.35rem;
+  inline-size:100%;
+  text-align:center;
+  background-image:linear-gradient(var(--bag-sweep-direction),
+    var(--cta-hover-text) var(--bag-reveal),var(--cta-text) var(--bag-reveal));
+  background-clip:text;
+  -webkit-background-clip:text;
+  color:transparent;
+}
+:where(#main,.store-drawer) .button.primary.button-sweep:focus-visible {
+  --bag-reveal:100%;background-size:100% 100%;
+}
+@media(hover:hover) and (pointer:fine) {
+  :where(#main,.store-drawer) .button.primary.button-sweep:hover {
+    --bag-reveal:100%;background-size:100% 100%;
+  }
+}
+[dir=rtl] :where(#main,.store-drawer) .button.primary.button-sweep {--bag-sweep-direction:to left;}
+@media(prefers-reduced-motion:reduce) {
+  :where(#main,.store-drawer) .button.primary.button-sweep {transition:none;}
+}
+@media(forced-colors:active) {
+  :where(#main,.store-drawer) .button.primary.button-sweep > span {color:ButtonText;background:none;}
+}

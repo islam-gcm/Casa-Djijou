@@ -1,0 +1,43 @@
+{
+  "name": "casa-djijou-api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Casa Djijou API foundation",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "overrides": {
+    "yalidine": {
+      "vitest": "4.1.12"
+    }
+  },
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "node dist/server.js",
+    "start:hosted": "node dist/hosted.js",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm run build"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "pg": "8.16.0",
+    "pino": "^9.7.0",
+    "yalidine": "0.2.1",
+    "zod": "^4.0.5"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.5.8",
+    "@types/express": "^5.0.3",
+    "@types/node": "^22.15.30",
+    "@types/pg": "8.15.4",
+    "@types/supertest": "^6.0.3",
+    "supertest": "^7.1.1",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3",
+    "vitest": "4.1.12"
+  }
+}
+

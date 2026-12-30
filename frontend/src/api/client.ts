@@ -1,0 +1,39 @@
+import {useCallback,useEffect,useState} from 'react';
+
+export class ApiError extends Error {
+  constructor(public status:number,public code:string,public requestId?:string){
+    super(code);this.name='ApiError';
+  }
+}
+type Envelope<T>={data?:T;error?:{code?:string};request_id?:string};
+export async function api<T>(path:string,init:RequestInit={}):Promise<T>{
+  if(!path.startsWith('/')||path.startsWith('//'))throw new ApiError(0,'INVALID_REQUEST');
+  const headers=new Headers(init.headers);
+  headers.set('Accept','application/json');
+  if(typeof init.body==='string'&&!headers.has('Content-Type'))headers.set('Content-Type','application/json');
+  let response:Response;
+  try{response=await fetch('/api/v1'+path,{...init,headers,credentials:'same-origin',cache:'no-store'});}
+  catch(err){if(err instanceof DOMException&&err.name==='AbortError')throw err;throw new ApiError(0,'NETWORK_UNAVAILABLE');}
+  let envelope:Envelope<T>;
+  try{envelope=await response.json() as Envelope<T>;}catch{throw new ApiError(response.status,'INVALID_RESPONSE');}
+  if(!response.ok||envelope.error)throw new ApiError(response.status,envelope.error?.code??'REQUEST_FAILED',envelope.request_id);
+  if(!('data' in envelope))throw new ApiError(response.status,'INVALID_RESPONSE',envelope.request_id);
+  return envelope.data as T;
+}
+export function useResource<T>(path:string|null){
+  const [version,setVersion]=useState(0);
+  const [state,setState]=useState<{path:string|null;data?:T;error:ApiError|null;loading:boolean}>({path:null,error:null,loading:false});
+  const reload=useCallback(()=>{setState({path,error:null,loading:path!==null});setVersion(v=>v+1);},[path]);
+  useEffect(()=>{
+    if(!path){setState({path:null,error:null,loading:false});return;}
+    const ctrl=new AbortController();
+    setState({path,error:null,loading:true});
+    api<T>(path,{signal:ctrl.signal}).then(data=>{
+      if(!ctrl.signal.aborted)setState({path,data,error:null,loading:false});
+    }).catch(error=>{
+      if(!ctrl.signal.aborted)setState({path,error:error instanceof ApiError?error:new ApiError(0,'NETWORK_UNAVAILABLE'),loading:false});
+    });
+    return()=>ctrl.abort();
+  },[path,version]);
+  return {data:state.path===path?state.data:undefined,error:state.path===path?state.error:null,loading:path!==null&&(state.path!==path||state.loading),reload};
+}
