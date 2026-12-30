@@ -62,7 +62,7 @@ if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
 const config = parseConfig(process.env);
 const hostedDeployment=readHostedDeployment(process.env);
-if(hostedDeployment?.mode==="locked")throw new Error("Use npm run start:hosted for the locked deployment");
+if(hostedDeployment&&hostedDeployment.mode!=="active")throw new Error("Use npm run start:hosted for a non-active deployment");
 const clientDemoPolicy=readClientDemoPolicy(process.env,config);
 const logger = createLogger({ level: config.nodeEnv === "development" ? "debug" : "info" });
 const catalogConfig: DevelopmentCatalogConfig | undefined =

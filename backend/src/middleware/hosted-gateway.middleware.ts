@@ -2,17 +2,17 @@ import { timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
 import type { RequestHandler } from "express";
 
-export type HostedDeployment = Readonly<{ mode: "locked" | "active"; edgeSecret: string; siteOrigin?: string }>;
+export type HostedDeployment = Readonly<{ mode: "locked" | "database-check" | "active"; edgeSecret: string; siteOrigin?: string }>;
 export const edgeSecretPattern = /^[a-f0-9]{64}$/;
 
 /** Render must use an explicit deployment mode; normal local dev is unaffected. */
 export function readHostedDeployment(env: NodeJS.ProcessEnv, required = false): HostedDeployment | undefined {
   const mode = env.CASA_HOSTED_MODE;
   if (!mode && !required && env.RENDER !== "true") return undefined;
-  if (mode !== "locked" && mode !== "active") throw new Error("CASA_HOSTED_MODE must be locked or active");
+  if (mode !== "locked" && mode !== "database-check" && mode !== "active") throw new Error("CASA_HOSTED_MODE must be locked, database-check or active");
   if (env.NODE_ENV !== "production") throw new Error("Hosted deployment requires NODE_ENV=production");
   if (!env.CASA_EDGE_PROXY_SECRET || !edgeSecretPattern.test(env.CASA_EDGE_PROXY_SECRET)) throw new Error("Configure a 64-character lowercase hexadecimal CASA_EDGE_PROXY_SECRET");
-  if (mode === "locked") return {mode,edgeSecret:env.CASA_EDGE_PROXY_SECRET};
+  if (mode !== "active") return {mode,edgeSecret:env.CASA_EDGE_PROXY_SECRET};
   if (env.COMMERCE_CLIENT_DEMO_READ_ONLY === "true" || env.COMMERCE_CLIENT_DEMO_SOURCE_ONLY === "true" || env.TRACKIHA_DEVELOPMENT_BARCODES?.trim()) throw new Error("Local demo/development catalogue configuration cannot be hosted");
   try {
     const url = new URL(env.PUBLIC_SITE_URL ?? "");
@@ -30,7 +30,7 @@ export const createHostedGatewayGuard = (policy: HostedDeployment): RequestHandl
   const reject=(status:number,code:string,message:string)=>{res.status(status).json({error:{code,message,details:[]},request_id:res.locals.requestId});};
   const supplied = req.get("x-casa-edge-token") ?? "";
   if (!edgeSecretPattern.test(supplied) || !timingSafeEqual(Buffer.from(supplied),Buffer.from(policy.edgeSecret))) return reject(403,"FORBIDDEN","Use the authorized website");
-  if (policy.mode === "locked") return reject(503,"DEPLOYMENT_LOCKED","The website is not open for transactions");
+  if (policy.mode !== "active") return reject(503,"DEPLOYMENT_LOCKED","The website is not open for transactions");
   const origin = req.get("origin");
   if ((origin && origin !== policy.siteOrigin) || (!["GET","HEAD"].includes(req.method) && origin !== policy.siteOrigin)) return reject(403,"FORBIDDEN","Invalid website origin");
   const ip = req.get("x-casa-client-ip") ?? "";

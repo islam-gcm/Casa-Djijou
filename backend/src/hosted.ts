@@ -12,7 +12,12 @@ if(policy.mode==="active") {
 } else {
   const {createApp}=await import("./app.js");
   const config=parseConfig(process.env),logger=createLogger({level:"info"});
+  if(policy.mode==="database-check") {
+    const {verifyHostedDatabase}=await import("./services/hosted-database-check.service.js");
+    await verifyHostedDatabase(process.env);
+    logger.info("Hosted Site Test database verification passed; read-only connection closed");
+  }
   const app=createApp({nodeEnv:"production",logger,hostedDeployment:policy});
-  const server=app.listen(config.port,config.host,()=>logger.info({port:config.port,mode:"locked"},"Hosted health-only API listening"));
+  const server=app.listen(config.port,config.host,()=>logger.info({port:config.port,mode:policy.mode},"Hosted health-only API listening"));
   for(const signal of ["SIGINT","SIGTERM"] as const)process.once(signal,()=>server.close(()=>{}));
 }
