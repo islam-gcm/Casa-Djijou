@@ -15,12 +15,12 @@ const CommercialManagement=lazy(()=>import('./CommercialManagement').then(m=>({d
 type AdminSession={userId:string;storeId:string;role:string;email?:string};
 const supabaseUrl=import.meta.env.VITE_TRACKIHA_SUPABASE_URL as string|undefined;
 const supabasePublicKey=import.meta.env.VITE_TRACKIHA_SUPABASE_ANON_KEY as string|undefined;
-import {siteTestReadOnly as readOnlyPilot,siteTestRollback,clientDemoReadOnly} from './pilot-mode';
+import {siteTestReadOnly as readOnlyPilot,siteTestRollback,clientDemoReadOnly,hostedSiteTestReadOnly} from './pilot-mode';
 import {SiteTestRollback} from './SiteTestRollback';
 let supabase:SupabaseClient|null=null;
 function ownerAuth(){
  if(!supabaseUrl||!supabasePublicKey)throw new Error('admin.auth.config');
- if(!supabase)supabase=createClient(supabaseUrl,supabasePublicKey,{auth:{persistSession:!clientDemoReadOnly,autoRefreshToken:!clientDemoReadOnly,detectSessionInUrl:false,storageKey:clientDemoReadOnly?'cdj.private.demo.auth.v1':'cdj.owner.auth.v1'}});
+ if(!supabase)supabase=createClient(supabaseUrl,supabasePublicKey,{auth:{persistSession:!clientDemoReadOnly&&!hostedSiteTestReadOnly,autoRefreshToken:!clientDemoReadOnly&&!hostedSiteTestReadOnly,detectSessionInUrl:false,storageKey:hostedSiteTestReadOnly?'cdj.hosted.site-test.auth.v1':clientDemoReadOnly?'cdj.private.demo.auth.v1':'cdj.owner.auth.v1'}});
  return supabase;
 }
 
@@ -49,7 +49,7 @@ export function AdminApp(){
   {title:t('Catalogue','الكتالوج','Catalogue'),items:[{id:'catalogue',label:t('Produits du site','منتجات الموقع','Website products'),icon:Boxes},{id:'source',label:t('Produits Trackiha','منتجات Trackiha','Trackiha products'),icon:PackageSearch},{id:'categories',label:t('Catégories','الفئات','Categories'),icon:Layers3}]},
   {title:t('Opérations','العمليات','Operations'),items:[{id:'orders',label:t('Commandes','الطلبات','Orders'),icon:ShoppingBag},{id:'delivery',label:t('Livraisons','التوصيل','Delivery'),icon:Truck},{id:'returns',label:t('Retours','المرتجعات','Returns'),icon:Undo2},{id:'cancellations',label:t('Annulations','الإلغاءات','Cancellations'),icon:Ban},{id:'finance',label:t('Finances','المالية','Finance'),icon:Wallet}]},
   {title:t('Commercial','التجارة','Commercial'),items:[{id:'promotions',label:t('Promotions','العروض','Promotions'),icon:Tag},{id:'customers',label:t('Clients','العملاء','Customers'),icon:Users},{id:'marketing',label:t('Campagnes','الحملات','Campaigns'),icon:Mail}]},
- ];
+ ].filter((_group,index)=>!hostedSiteTestReadOnly||index<2);
  const active=groups.flatMap(group=>group.items).find(item=>item.id===section);
  const title=active?.label??t('Page introuvable','الصفحة غير موجودة','Page not found');
  const preferences=<div className="owner-preferences"><label className="sr-only" htmlFor="admin-language">{t('Langue','اللغة','Language')}</label><select id="admin-language" value={locale} onChange={event=>setLocale(event.target.value as 'fr'|'ar'|'en')}><option value="fr">FR</option><option value="ar">AR</option><option value="en">EN</option></select><button type="button" className="owner-icon-button" role="switch" aria-checked={theme==='dark'} aria-label={t('Thème sombre','الوضع الداكن','Dark theme')} onClick={toggleTheme}>{theme==='dark'?<Moon size={19}/>:<Sun size={19}/>}</button></div>;
@@ -63,7 +63,7 @@ export function AdminApp(){
   <main className="admin-main" id="owner-main"><header className="admin-topbar owner-topbar"><div><h1>{title}</h1>{readOnlyPilot&&<p role="status" className="owner-pilot-label">{pilotLabel}</p>}</div><div className="owner-topbar-actions">{preferences}<div className="admin-owner"><span className="owner-avatar">{(owner.email?.[0]??'C').toUpperCase()}</span><span><b>{t('Propriétaire','المالك','Owner')}</b><small>{owner.email??'Trackiha'}</small></span></div></div></header>
    {siteTestRollback&&section==='dashboard'&&<SiteTestRollback getToken={getToken}/>}
    <Suspense fallback={<section className="admin-content"><div className="state-box" role="status">{t('Chargement…','جارٍ التحميل…','Loading…')}</div></section>}>
-    {section==='dashboard'?<DashboardOverview getToken={getToken}/>:section==='source'?<SourceManagement getToken={getToken}/>:section==='catalogue'||section==='categories'?<CatalogueManagement key={`${section}:${location.search}`} getToken={getToken} section={section==='catalogue'?'products':'categories'} initialProductId={params.get('product')??undefined} initialBarcode={params.get('barcode')??undefined}/>:section==='orders'||section==='delivery'||section==='returns'||section==='cancellations'||section==='finance'?<OrdersManagement key={section} getToken={getToken} section={section}/>:section==='promotions'||section==='customers'||section==='marketing'?<CommercialManagement key={section} getToken={getToken} section={section}/>:<section className="admin-content"><div className="state-box">{title}<button className="button secondary" onClick={()=>navigate('/admin/dashboard')}>{t('Retour au tableau de bord','العودة إلى لوحة المعلومات','Back to dashboard')}</button></div></section>}
+    {hostedSiteTestReadOnly&&(!active||section==='dashboard')?<section className="admin-content"><div className="state-box"><p>{pilotLabel}</p><p>{t('Catalogue en consultation uniquement.','كتالوج للعرض فقط.','Catalogue access only.')}</p><Link className="button primary" to="/admin/source">{t('Produits Trackiha','منتجات Trackiha','Trackiha products')}</Link></div></section>:section==='dashboard'?<DashboardOverview getToken={getToken}/>:section==='source'?<SourceManagement getToken={getToken}/>:section==='catalogue'||section==='categories'?<CatalogueManagement key={`${section}:${location.search}`} getToken={getToken} section={section==='catalogue'?'products':'categories'} initialProductId={params.get('product')??undefined} initialBarcode={params.get('barcode')??undefined}/>:section==='orders'||section==='delivery'||section==='returns'||section==='cancellations'||section==='finance'?<OrdersManagement key={section} getToken={getToken} section={section}/>:section==='promotions'||section==='customers'||section==='marketing'?<CommercialManagement key={section} getToken={getToken} section={section}/>:<section className="admin-content"><div className="state-box">{title}<button className="button secondary" onClick={()=>navigate('/admin/dashboard')}>{t('Retour au tableau de bord','العودة إلى لوحة المعلومات','Back to dashboard')}</button></div></section>}
    </Suspense>
   </main>
  </div>;

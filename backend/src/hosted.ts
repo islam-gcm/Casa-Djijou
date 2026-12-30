@@ -17,7 +17,8 @@ if(policy.mode==="active") {
     await verifyHostedDatabase(process.env);
     logger.info("Hosted Site Test database verification passed; read-only connection closed");
   }
-  const app=createApp({nodeEnv:"production",logger,hostedDeployment:policy});
-  const server=app.listen(config.port,config.host,()=>logger.info({port:config.port,mode:policy.mode},"Hosted health-only API listening"));
-  for(const signal of ["SIGINT","SIGTERM"] as const)process.once(signal,()=>server.close(()=>{}));
+  const pilot=policy.mode==="site-test-pilot"?await (await import("./services/hosted-site-test-pilot.service.js")).startHostedSiteTestPilot(process.env):undefined;
+  const app=createApp({nodeEnv:"production",logger,hostedDeployment:policy,...(pilot?{authenticateOwner:pilot.authenticateOwner,adminCatalogService:pilot.adminCatalogService,catalogDiscoveryService:pilot.catalogDiscoveryService}:{})});
+  const server=app.listen(config.port,config.host,()=>logger.info({port:config.port,mode:policy.mode},pilot?"Hosted Site Test read-only catalogue pilot listening":"Hosted health-only API listening"));
+  for(const signal of ["SIGINT","SIGTERM"] as const)process.once(signal,()=>server.close(()=>{void pilot?.close().catch(()=>{process.exitCode=1;});}));
 }
