@@ -1,4 +1,5 @@
 import {siteTestReadOnly} from './pilot-mode';
+import {catalogueMutationUncertain,catalogueReconciliationMessage} from './catalogue-mutation-policy';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ApiError } from '../../api/client';
 import { useLocale } from '../../ui/preferences';
@@ -36,7 +37,7 @@ const dateInput = (value: string) => { const d = new Date(value); return Number.
 const asError = (e: unknown) => e instanceof ApiError ? e.code : 'REQUEST_FAILED';
 
 export function CommercialManagement({ getToken, section }: Props) {
-  const { locale } = useLocale();
+  const { locale,t:translate } = useLocale();
   const t = labels[locale];
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false); const [reload, setReload] = useState(0);
   const [products, setProducts] = useState<Product[]>([]); const [promos, setPromos] = useState<Promotion[]>([]); const [rules, setRules] = useState<SaleRule[]>([]);
@@ -72,7 +73,8 @@ export function CommercialManagement({ getToken, section }: Props) {
   const productsForSelect = useMemo(() => products.filter(p => p.status !== 'archived'), [products]);
   const productName = (p:Product) => p.names?.[locale] ?? p.names?.fr ?? p.name ?? p.title ?? p.id;
   useEffect(()=>{setCampaignLocale(locale);},[locale]);
-  const run = async (fn: () => Promise<void>) => { setBusy(true); setError(''); try { await fn(); } catch (e) { setError(`${t.error} (${asError(e)})`); } finally { setBusy(false); } };
+  const actionLock=useRef(false);
+  const run = async (fn: () => Promise<void>) => { if(actionLock.current)return;actionLock.current=true;setBusy(true); setError(''); try { await fn(); } catch (e) { setError(section==='promotions'&&catalogueMutationUncertain(e)?catalogueReconciliationMessage(translate):`${t.error} (${asError(e)})`); } finally { actionLock.current=false;setBusy(false); } };
   const load = useCallback(async () => {
     setBusy(true); setError(''); setCustomer(null); setCampaign(null);setLiveStatus(null);
     try {

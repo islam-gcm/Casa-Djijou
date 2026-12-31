@@ -9,7 +9,7 @@ export type AdminRateReader = (wilaya: number, commune: number) => Promise<Yalid
 
 export const getAdminSession = async (_req: Request, res: Response): Promise<void> => {
   const principal = res.locals.trackihaOwner as TrackihaOwnerPrincipal;
-  res.json({ data: principal, request_id: res.locals.requestId });
+  res.json({ data: res.locals.hostedCatalogueMode==="client-catalogue"?{...principal,catalogueMode:"client-catalogue"}:principal, request_id: res.locals.requestId });
 };
 
 const code = (value: unknown): number | null => {

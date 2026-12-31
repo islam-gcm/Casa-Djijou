@@ -33,7 +33,7 @@ const handle=async<T>(operation:()=>Promise<T>)=>{try{return await operation();}
 // New owner catalogue operations depend on the pending review migrations.
 // A failed query or missing RPC is unavailability, not an empty catalogue or
 // a successful edit.
-const handleReviewed=async<T>(operation:()=>Promise<T>)=>{try{return await handle(operation);}catch{return rejected("CATALOG_UNAVAILABLE");}};
+const handleReviewed=async<T>(operation:()=>Promise<T>)=>{try{return await handle(operation);}catch(error){if(typeof error==="object"&&error!==null&&"code" in error&&error.code==="CATALOG_COMMIT_UNCERTAIN")throw error;return rejected("CATALOG_UNAVAILABLE");}};
 const pageResult=(rows:{item:Record<string,unknown>}[],limit:number,offset:number)=>({status:"available" as const,items:rows.slice(0,limit).map(row=>row.item),
   page:{limit,offset,hasMore:rows.length>limit,nextOffset:rows.length>limit&&offset+limit<=10000?offset+limit:null}});
 /** Website metadata only; source barcode is resolved in the scoped SQL routine.

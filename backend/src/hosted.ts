@@ -18,7 +18,8 @@ if(policy.mode==="active") {
     logger.info("Hosted Site Test database verification passed; read-only connection closed");
   }
   const pilot=policy.mode==="site-test-pilot"?await (await import("./services/hosted-site-test-pilot.service.js")).startHostedSiteTestPilot(process.env):undefined;
-  const app=createApp({nodeEnv:"production",logger,hostedDeployment:policy,...(pilot?{authenticateOwner:pilot.authenticateOwner,adminCatalogService:pilot.adminCatalogService,catalogDiscoveryService:pilot.catalogDiscoveryService}:{})});
-  const server=app.listen(config.port,config.host,()=>logger.info({port:config.port,mode:policy.mode},pilot?"Hosted Site Test read-only catalogue pilot listening":"Hosted health-only API listening"));
-  for(const signal of ["SIGINT","SIGTERM"] as const)process.once(signal,()=>server.close(()=>{void pilot?.close().catch(()=>{process.exitCode=1;});}));
+  const catalogue=policy.mode==="client-catalogue"?await (await import("./services/hosted-client-catalogue.service.js")).startHostedClientCatalogue(process.env):undefined;
+  const app=createApp({nodeEnv:"production",logger,hostedDeployment:policy,...(pilot?{authenticateOwner:pilot.authenticateOwner,adminCatalogService:pilot.adminCatalogService,catalogDiscoveryService:pilot.catalogDiscoveryService}:{}),...(catalogue?{authenticateOwner:catalogue.authenticateOwner,adminCatalogService:catalogue.adminCatalogService,catalogDiscoveryService:catalogue.catalogDiscoveryService,adminPromotionService:catalogue.adminPromotionService,adminSaleRuleService:catalogue.adminSaleRuleService,adminImageService:catalogue.adminImageService}:{})});
+  const server=app.listen(config.port,config.host,()=>logger.info({port:config.port,mode:policy.mode},catalogue?"Hosted client catalogue-only management listening; order and stock writes unavailable":pilot?"Hosted Site Test read-only catalogue pilot listening":"Hosted health-only API listening"));
+  for(const signal of ["SIGINT","SIGTERM"] as const)process.once(signal,()=>server.close(()=>{void (pilot??catalogue)?.close().catch(()=>{process.exitCode=1;});}));
 }

@@ -13,9 +13,10 @@ export const createErrorHandler = (logger: Logger | undefined): ErrorRequestHand
   const errorLogger = logger ?? createLogger();
   return (error: unknown, _req, res, _next) => {
     const requestId = res.locals.requestId as string | undefined;
-    const statusCode = isPayloadTooLarge(error) ? 413 : isMalformedJson(error) ? 400 : 500;
-    const code = statusCode === 413 ? "PAYLOAD_TOO_LARGE" : statusCode === 400 ? "INVALID_JSON" : "INTERNAL_ERROR";
-    const message = statusCode === 413
+    const uncertainCatalogue=typeof error==="object"&&error!==null&&"code" in error&&error.code==="CATALOG_COMMIT_UNCERTAIN";
+    const statusCode = uncertainCatalogue ? 503 : isPayloadTooLarge(error) ? 413 : isMalformedJson(error) ? 400 : 500;
+    const code = uncertainCatalogue ? "CATALOG_COMMIT_UNCERTAIN" : statusCode === 413 ? "PAYLOAD_TOO_LARGE" : statusCode === 400 ? "INVALID_JSON" : "INTERNAL_ERROR";
+    const message = uncertainCatalogue ? "Catalogue write outcome uncertain; reload the authoritative record before retrying" : statusCode === 413
       ? "Request body is too large"
       : statusCode === 400
         ? "Request body must be valid JSON"

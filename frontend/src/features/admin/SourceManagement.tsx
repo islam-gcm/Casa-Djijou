@@ -1,4 +1,5 @@
 import {siteTestReadOnly} from './pilot-mode';
+import {catalogueMutationUncertain,catalogueReconciliationMessage} from './catalogue-mutation-policy';
 import {reportQuantity} from './dashboard-utils';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {PackageSearch,Search,RefreshCw,Plus,AlertCircle} from 'lucide-react';
@@ -18,17 +19,17 @@ async function readSource(getToken:()=>Promise<string>,query:SearchQuery,signal:
 export function SourceManagement({getToken}:{getToken:()=>Promise<string>}){
  const {locale,t}=useLocale();const [draft,setDraft]=useState(initial);const [query,setQuery]=useState(initial);const [revision,setRevision]=useState(0);
  const [rows,setRows]=useState<SourceRow[]>([]),[page,setPage]=useState<Page|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(false),[action,setAction]=useState<string|null>(null),[notice,setNotice]=useState('');
- const mounted=useRef(false);useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
+ const mutationLock=useRef(false);const mounted=useRef(false);useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
  useEffect(()=>{let active=true;const ctrl=new AbortController();setLoading(true);setError(false);setRows([]);setPage(null);readSource(getToken,query,ctrl.signal).then(result=>{if(active){setRows(result.rows);setPage(result.page);}}).catch(()=>{if(active)setError(true);}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;ctrl.abort();};},[getToken,query,revision]);
  const update=(e:FormEvent)=>{e.preventDefault();if(draft.match==='exact'&&!draft.barcode.trim())return;setNotice('');setQuery({...draft,barcode:draft.barcode.trim(),offset:0});};
  const changeExclusion=async(row:SourceRow)=>{
-  if(siteTestReadOnly||action||typeof row.excluded!=='boolean'||!row.sourceProductId||(!row.excluded&&row.mappedVariantId))return;
+  if(siteTestReadOnly||action||mutationLock.current||typeof row.excluded!=='boolean'||!row.sourceProductId||(!row.excluded&&row.mappedVariantId))return;
   const excluded=!row.excluded;
   if(!window.confirm(excluded?t(`Exclure « ${row.name} » des suggestions du site ?`,`استبعاد « ${row.name} » من اقتراحات الموقع؟`,`Exclude “${row.name}” from website suggestions?`):t(`Rétablir « ${row.name} » ?`,`استعادة « ${row.name} »؟`,`Restore “${row.name}”?`)))return;
-  setAction(row.sourceProductId);setNotice('');
+  mutationLock.current=true;setAction(row.sourceProductId);setNotice('');
   try{await saveCatalogueVisibility(fetch,await getToken(),'source',row.sourceProductId,!excluded);if(mounted.current){setNotice(t('Préférence mise à jour.','تم تحديث التفضيل.','Preference updated.'));setRevision(v=>v+1);}}
-  catch{if(mounted.current){setNotice(t('Modification non confirmée. Actualisez avant de réessayer.','لم يتم تأكيد التعديل. حدّث قبل إعادة المحاولة.','Change not confirmed. Refresh before retrying.'));setRevision(v=>v+1);}}
-  finally{if(mounted.current)setAction(null);}
+  catch(e){if(mounted.current){setRows([]);setPage(null);setLoading(true);setNotice(catalogueMutationUncertain(e)?catalogueReconciliationMessage(t):t('Modification non confirmée. Actualisez avant de réessayer.','لم يتم تأكيد التعديل. حدّث قبل إعادة المحاولة.','Change not confirmed. Refresh before retrying.'));setRevision(v=>v+1);}}
+  finally{mutationLock.current=false;if(mounted.current)setAction(null);}
  };
  const labels:Record<SourceStatus,string>={all:t('Tous','الكل','All'),mapped:t('Associés','مرتبطة','Mapped'),unmapped:t('Non associés','غير مرتبطة','Unmapped'),available:t('En stock','متوفر','In stock'),out_of_stock:t('Épuisés','نفد المخزون','Out of stock'),unavailable:t('Stock indisponible','المخزون غير متاح','Stock unavailable'),excluded:t('Exclus','مستبعدة','Excluded'),inactive:t('Inactifs','غير نشطة','Inactive'),archived:t('Archivés','مؤرشفة','Archived')};
  return <section className="admin-content owner-source"><div className="section-heading"><div><h2>{t('Produits Trackiha','منتجات Trackiha','Trackiha products')}</h2><p>{t('Les prix et le stock restent gérés dans Trackiha.','تبقى الأسعار والمخزون تحت إدارة Trackiha.','Prices and stock are managed in Trackiha.')}</p></div><button type="button" className="button secondary" disabled={loading||!!action} onClick={()=>setRevision(v=>v+1)}><RefreshCw size={16}/>{t('Actualiser','تحديث','Refresh')}</button></div>

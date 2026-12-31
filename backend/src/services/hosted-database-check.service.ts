@@ -52,7 +52,13 @@ type ProbeConnection = { query(statement: string, values?: unknown[]): Promise<{
 type ProbePool = { connect(): Promise<ProbeConnection>; end(): Promise<void>; on(event: "error", listener: () => void): unknown };
 
 export async function verifyHostedDatabase(env: NodeJS.ProcessEnv, makePool: (config: PoolConfig) => ProbePool = config => new Pool(config)): Promise<void> {
-  const config = hostedDatabaseCheckConfig(env);
+  await verifyHostedScope(hostedDatabaseCheckConfig(env),HOSTED_SITE_TEST_STORE,makePool);
+}
+
+/** Shared internal metadata-only probe. The callers independently validate
+ * mode and scope; database-check remains pinned to Site Test. Never execute
+ * business reads/writes or provider operations from this probe. */
+export async function verifyHostedScope(config:PoolConfig,scope:string,makePool:(config:PoolConfig)=>ProbePool=config=>new Pool(config), additional?:{sql:string;expected:readonly string[]}):Promise<void>{
   const pool = makePool(config);
   pool.on("error",()=>{});
   let client: ProbeConnection | undefined;
@@ -63,17 +69,23 @@ export async function verifyHostedDatabase(env: NodeJS.ProcessEnv, makePool: (co
     await client.query("BEGIN ISOLATION LEVEL READ COMMITTED READ ONLY");
     await client.query("SET LOCAL statement_timeout='5000ms'");
     await client.query("SET LOCAL lock_timeout='1000ms'");
-    await client.query("SELECT set_config('casa.store_id',$1,true)",[HOSTED_SITE_TEST_STORE]);
+    await client.query("SELECT set_config('casa.store_id',$1,true)",[scope]);
     stage = "metadata";
-    const {rows} = await client.query(hostedDatabaseChecksSql,[HOSTED_SITE_TEST_STORE]);
+    const {rows} = await client.query(hostedDatabaseChecksSql,[scope]);
     const failed = expected.filter(key=>rows[0]?.[key]!==true);
     if (rows.length!==1 || Object.keys(rows[0]??{}).length!==expected.length || failed.length) {
       stage = `metadata:${failed.join(',')||'unexpected_result'}`;
       throw new Error();
     }
+    if(additional){
+      stage="catalogue_contract";
+      const {rows}=await client.query(additional.sql);
+      const failed=additional.expected.filter(key=>rows[0]?.[key]!==true);
+      if(rows.length!==1||Object.keys(rows[0]??{}).length!==additional.expected.length||failed.length){stage=`catalogue_contract:${failed.join(',')||'unexpected_result'}`;throw new Error();}
+    }
   } catch {
     // Never propagate driver errors (which can contain credentials/DB details).
-    throw new Error(`Hosted Site Test database verification failed (${stage})`);
+    throw new Error(`Hosted ${additional?"client catalogue":"Site Test"} database verification failed (${stage})`);
   } finally {
     if(client) {
       // Always discard this single connection, even if rollback could not be

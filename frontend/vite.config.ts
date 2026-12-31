@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import {allowedPilotRequest} from './scripts/site-test-readonly-policy.mjs';
 import {allowedRollbackRequest} from './scripts/site-test-rollback.mjs';
 import {clientDemoResponse} from './scripts/client-demo-catalogue.mjs';
+import {validateHostedCatalogueBuild} from './src/features/admin/hosted-catalogue-policy.ts';
 
 function siteTestReadOnly(rollbackChecks:boolean):Plugin {
   return {
@@ -39,9 +40,7 @@ export default defineConfig(({mode,command})=>{
   const env=loadEnv(mode,'.','VITE_');
   const clientDemo=mode==='client-demo';
   if(clientDemo&&command!=='serve')throw Error('Private client demonstration cannot be built or deployed.');
-  if(command==='build'&&env.VITE_HOSTED_SITE_TEST_READ_ONLY==='true'&&(
-    env.VITE_TRACKIHA_SUPABASE_URL!=='https://livbacvtwuppqsqeqlni.supabase.co'||
-    !/^sb_publishable_[A-Za-z0-9_-]{16,128}$/.test(env.VITE_TRACKIHA_SUPABASE_ANON_KEY??'')))throw Error('Hosted Site Test frontend requires the reviewed project URL and public publishable key, never a privileged key.');
+  validateHostedCatalogueBuild(env,command);
   if(mode==='site-rollback'&&env.VITE_SITE_TEST_READ_ONLY!=='true')throw Error('Site Test read-only configuration is required.');
   return {
     plugins:[react(),...(clientDemo?[privateClientDemo()]:env.VITE_SITE_TEST_READ_ONLY==='true'?[siteTestReadOnly(mode==='site-rollback')]:[])],

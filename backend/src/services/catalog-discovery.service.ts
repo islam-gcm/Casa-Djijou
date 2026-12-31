@@ -3,7 +3,7 @@ import type { QueryExecutor } from "../models/catalog/trackiha-source.model.js";
 import type { TrackihaOwnerPrincipal } from "../models/identity/trackiha-owner.model.js";
 import { publicBrowseQuery, readPublicBrowse } from "../models/catalog/public-browse.model.js";
 
-const handled = async <T>(fn: () => Promise<T>): Promise<T | { status: "unavailable" }> => { try { return await fn(); } catch { return { status: "unavailable" }; } };
+const handled = async <T>(fn: () => Promise<T>): Promise<T | { status: "unavailable" }> => { try { return await fn(); } catch(error) { if(typeof error==="object"&&error!==null&&"code" in error&&error.code==="CATALOG_COMMIT_UNCERTAIN")throw error;return { status: "unavailable" }; } };
 const zUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const validOwner = (owner: TrackihaOwnerPrincipal, storeId: string) => owner.role === "owner" && owner.storeId.toLowerCase() === storeId.toLowerCase() && zUuid.test(owner.userId);
 const sourceQuery = z.object({ limit: z.coerce.number().int().min(1).max(100).default(30), offset: z.coerce.number().int().min(0).max(10000).default(0),
