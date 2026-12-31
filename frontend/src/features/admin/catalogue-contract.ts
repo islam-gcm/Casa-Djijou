@@ -26,8 +26,44 @@ export function translated(value:unknown):Names{
  return out;
 }
 export const catalogueSlug=(value:string)=>value.length<=120&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
+type SlugRow={id:string;slug:string};
+
+/** Product URL suggestions are website metadata, never Trackiha identifiers. */
+export function productSlugFromFrenchName(name:string):string{
+ return name.toLowerCase().normalize('NFKD').replace(/\p{M}/gu,'')
+  .replace(/œ/g,'oe').replace(/æ/g,'ae').replace(/×/g,'x')
+  .replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,120).replace(/-+$/g,'');
+}
+export const productSlugTaken=(slug:string,id:string,rows:readonly SlugRow[])=>rows.some(row=>row.slug===slug&&row.id!==id);
+export function suggestProductSlug(name:string,rows:readonly SlugRow[]):string{
+ const base=productSlugFromFrenchName(name);
+ if(!base)return '';
+ const taken=new Set(rows.map(row=>row.slug));
+ if(!taken.has(base))return base;
+ for(let number=2;;number++){
+  const suffix=`-${number}`;
+  const candidate=base.slice(0,120-suffix.length).replace(/-+$/g,'')+suffix;
+  if(!taken.has(candidate))return candidate;
+ }
+}
+export function updateProductName<T extends {id:string;slug:string;names:Names}>(product:T,locale:keyof Names,name:string,automaticSlug:boolean,rows:readonly SlugRow[]):T{
+ return {...product,names:{...product.names,[locale]:name},slug:!product.id&&automaticSlug&&locale==='fr'?suggestProductSlug(name,rows):product.slug};
+}
 export const catalogueBarcode=(value:string)=>/^[\x21-\x7e][\x20-\x7e]{0,47}$/.test(value)&&value===value.trim();
 export const catalogueNames=(value:Names)=>Object.values(value).every(v=>v.trim().length>0&&v.trim().length<=240);
+type DraftIssue='slug'|'slug_conflict'|'names'|'categories_loading'|'no_active_categories'|'categories'|'variants';
+/** One validation result for both the visible save blockers and the submit guard. */
+export function productDraftIssues(product:{slug:string;names:Names;categoryIds:string[]},state:{categoriesReady:boolean;activeCategoryIds:readonly string[];slugConflict:boolean;variantsValid:boolean}):DraftIssue[]{
+ const issues:DraftIssue[]=[];
+ if(!catalogueSlug(product.slug))issues.push('slug');
+ else if(state.slugConflict)issues.push('slug_conflict');
+ if(!catalogueNames(product.names))issues.push('names');
+ if(!state.categoriesReady)issues.push('categories_loading');
+ else if(!state.activeCategoryIds.length)issues.push('no_active_categories');
+ else if(!product.categoryIds.length||product.categoryIds.length>30||product.categoryIds.some(id=>!state.activeCategoryIds.includes(id)))issues.push('categories');
+ if(!state.variantsValid)issues.push('variants');
+ return issues;
+}
 export function categoryParentAllowed(id:string,parent:string|null,rows:{id:string;parentId:string|null}[]):boolean{
  if(!parent)return true;
  const seen=new Set([id]);
