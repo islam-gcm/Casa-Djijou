@@ -1,3 +1,4 @@
+import {isReviewedSiteOrigin} from "../hosted-site-origin.js";
 import { timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
 import type { RequestHandler } from "express";
@@ -58,7 +59,7 @@ export function readHostedDeployment(env: NodeJS.ProcessEnv, required = false): 
     const scoped=mode==="site-test-pilot"||mode==="client-catalogue"||mode==="public-preview";
     const url = new URL((scoped?env.CASA_SITE_ORIGIN:env.PUBLIC_SITE_URL) ?? "");
     if (url.protocol !== "https:" || url.username || url.password || url.port || url.pathname !== "/" || url.search || url.hash || !url.hostname.includes(".") || isIP(url.hostname) || url.hostname.endsWith(".localhost")) throw Error();
-    if(scoped && url.origin!=="https://casa-djijou.pages.dev")throw Error();
+    if(scoped && !isReviewedSiteOrigin(env.CASA_SITE_ORIGIN))throw Error();
     return {mode,edgeSecret:env.CASA_EDGE_PROXY_SECRET,siteOrigin:url.origin};
   } catch { throw new Error("Hosted deployment requires the reviewed public HTTPS site origin"); }
 }

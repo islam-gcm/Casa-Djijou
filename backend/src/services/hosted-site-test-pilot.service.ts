@@ -1,3 +1,4 @@
+import {isReviewedSiteOrigin} from "../hosted-site-origin.js";
 import {Pool,type PoolConfig} from "pg";
 import type {QueryExecutor} from "../models/catalog/trackiha-source.model.js";
 import type {TrackihaOwnerAuthenticator} from "../models/identity/trackiha-owner.model.js";
@@ -21,7 +22,7 @@ export const hostedPilotReadSql=Object.freeze({
 const statementArity=new Map<string,number>([[hostedPilotReadSql.categories,4],[hostedPilotReadSql.products,5],[hostedPilotReadSql.product,3],[hostedPilotReadSql.source,7]]);
 
 export function hostedPilotConfig(env:NodeJS.ProcessEnv){
-  if(env.CASA_HOSTED_MODE!=="site-test-pilot"||env.NODE_ENV!=="production"||env.CASA_SITE_ORIGIN!=="https://casa-djijou.pages.dev")throw Error("Hosted Site Test pilot requires the reviewed canonical site");
+  if(env.CASA_HOSTED_MODE!=="site-test-pilot"||env.NODE_ENV!=="production"||!isReviewedSiteOrigin(env.CASA_SITE_ORIGIN))throw Error("Hosted Site Test pilot requires the reviewed canonical site");
   const ownerId=env.CASA_SITE_TEST_OWNER_ID?.toLowerCase(),key=env.TRACKIHA_SUPABASE_PUBLISHABLE_KEY;
   if(!ownerId||!uuid.test(ownerId)||!key||!publishable.test(key))throw Error("Hosted Site Test pilot requires the existing Site Test owner UUID and Supabase publishable key");
   if(env.TRACKIHA_SUPABASE_SERVER_KEY?.trim()||Object.entries(env).some(([name,value])=>/^(?:BREVO|YALIDINE|IMAGEKIT)_/.test(name)&&value?.trim()))throw Error("Remove privileged Trackiha and provider credentials from the pilot");

@@ -1,3 +1,4 @@
+import {isReviewedSiteOrigin} from "../hosted-site-origin.js";
 import {Pool,type PoolConfig} from "pg";
 import type {TrackihaOwnerAuthenticator} from "../models/identity/trackiha-owner.model.js";
 import {createTrackihaOwnerAuthenticator} from "./identity/trackiha-owner.service.js";
@@ -17,7 +18,7 @@ const reviewedProject="https://livbacvtwuppqsqeqlni.supabase.co";
  * operator must verify real owner/store and closed individual gates in the
  * reviewed administrator preflight. Never load full server.ts in this mode. */
 export function hostedClientCatalogueConfig(env:NodeJS.ProcessEnv){
- if(env.CASA_HOSTED_MODE!=="client-catalogue"||env.NODE_ENV!=="production"||env.CASA_SITE_ORIGIN!=="https://casa-djijou.pages.dev"||env.TRACKIHA_SUPABASE_URL!==reviewedProject)throw Error("Client catalogue requires the reviewed project and canonical site");
+ if(env.CASA_HOSTED_MODE!=="client-catalogue"||env.NODE_ENV!=="production"||!isReviewedSiteOrigin(env.CASA_SITE_ORIGIN)||env.TRACKIHA_SUPABASE_URL!==reviewedProject)throw Error("Client catalogue requires the reviewed project and canonical site");
  const storeId=env.CASA_CLIENT_STORE_ID?.toLowerCase(),ownerId=env.CASA_CLIENT_OWNER_ID?.toLowerCase(),key=env.TRACKIHA_SUPABASE_PUBLISHABLE_KEY;
  if(!storeId||!uuid.test(storeId)||storeId===HOSTED_SITE_TEST_STORE||!ownerId||!uuid.test(ownerId)||ownerId===env.CASA_SITE_TEST_OWNER_ID?.toLowerCase()||!key||!publishable.test(key))throw Error("Client catalogue requires a distinct reviewed client store and existing owner UUID, and the publishable key");
  if(env.TRACKIHA_SUPABASE_SERVER_KEY?.trim()||Object.entries(env).some(([name,value])=>/^(?:BREVO|YALIDINE)_/.test(name)&&value?.trim()))throw Error("Privileged Trackiha and email/carrier credentials are not permitted in client catalogue mode");

@@ -1,3 +1,4 @@
+import {isReviewedSiteOrigin} from "../hosted-site-origin.js";
 import { Pool } from "pg";
 import type { AppDependencies } from "../app.js";
 import type { CheckoutPlacementRepository,CheckoutPlacementTransaction } from "../models/checkout-placement.model.js";
@@ -40,10 +41,11 @@ import { withEmailChangeResolver } from "./email/brevo-email-change-resolver.ser
 import { sendBrevoTransactionalTemplate } from "./email/brevo-transactional.service.js";
 import { startEmailWorker } from "./email/email-worker.service.js";
 
-const origin="https://casa-djijou.pages.dev",project="https://livbacvtwuppqsqeqlni.supabase.co";
+const project="https://livbacvtwuppqsqeqlni.supabase.co";
 
 export function hostedPublicPreviewConfig(env:NodeJS.ProcessEnv){
-  if(env.CASA_HOSTED_MODE!=="public-preview"||env.PUBLIC_SITE_URL!==origin||env.CASA_SITE_ORIGIN!==origin||
+  const origin=env.CASA_SITE_ORIGIN;
+  if(env.CASA_HOSTED_MODE!=="public-preview"||!isReviewedSiteOrigin(origin)||env.PUBLIC_SITE_URL!==origin||
     env.CASA_PUBLIC_PREVIEW_EMAIL_ACCEPTED!=="true"||env.CASA_PUBLIC_PREVIEW_YALIDINE_READS_ACCEPTED!=="true")
     throw Error("Public preview requires separately accepted transactional email and read-only tariff configuration");
   if(env.TRACKIHA_SUPABASE_SERVER_KEY?.trim()||Object.entries(env).some(([name,value])=>
@@ -57,7 +59,7 @@ export function hostedPublicPreviewConfig(env:NodeJS.ProcessEnv){
   const templateIds=readBrevoTransactionalTemplateIds(env);
   if(!templateIds)throw Error("Public preview requires complete reviewed transactional template IDs");
   const emailChangeTemplateIds=readBrevoEmailChangeTemplateIds(env,templateIds);
-  return {...catalogue,secret,apiKey,apiId,apiToken,templateIds,emailChangeTemplateIds,
+  return {...catalogue,origin,secret,apiKey,apiId,apiToken,templateIds,emailChangeTemplateIds,
     poolConfig:{...catalogue.poolConfig,application_name:"casa_djijou_public_preview"}};
 }
 
@@ -82,7 +84,7 @@ export const previewOnlyCheckoutRepository=(repository:CheckoutPlacementReposito
 };
 
 export async function startHostedPublicPreview(env:NodeJS.ProcessEnv):Promise<{dependencies:Partial<AppDependencies>;close:()=>Promise<void>}> {
-  const {storeId,ownerId,key,imageConfig,poolConfig,secret,apiKey,apiId,apiToken,templateIds,emailChangeTemplateIds}=hostedPublicPreviewConfig(env);
+  const {storeId,ownerId,key,imageConfig,poolConfig,origin,secret,apiKey,apiId,apiToken,templateIds,emailChangeTemplateIds}=hostedPublicPreviewConfig(env);
   // Same startup metadata preflight as catalogue-only client mode, including
   // checkout integration & marketing dispatch disabled. No gate changes.
   await verifyHostedScope(poolConfig,storeId,undefined,hostedClientCatalogueContract);
