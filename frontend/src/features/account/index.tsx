@@ -4,8 +4,10 @@ import { ArrowLeft, ArrowRight, Heart, LockKeyhole, LogOut, Mail, Package, Rotat
 import { api, useResource, ApiError } from '../../api/client';
 import { useLocale } from '../../ui/preferences';
 import { useShop } from '../../ui/shop';
+import {hostedPublicPreview} from '../admin/pilot-mode';
 import type { WishlistItem } from '../../api/types';
-import { AddressBook, ProfilePanel } from './profile-addresses';
+import { AddressBook, ProfilePanel, AccountSecurityPreferences } from './profile-addresses';
+import {parseEmailChangeFragment} from './account-data';
 import './account.css';
 
 type AuthMode = 'login' | 'signup' | 'forgot' | 'verify' | 'reset';
@@ -58,6 +60,38 @@ export function AuthPage({mode}:{mode:AuthMode}) {
   </div></section></section>;
 }
 
+export function EmailChangeConfirmPage(){
+  const {locale,t}=useLocale();const {session,sessionLoading,refreshSession}=useShop();
+  const [challenge,setChallenge]=useState<{requestId:string;token:string}|null>(null),[currentPassword,setCurrentPassword]=useState(''),[busy,setBusy]=useState(false),[done,setDone]=useState(false),[failed,setFailed]=useState(false);
+  useEffect(()=>{
+    if(window.location.hash){
+      setChallenge(parseEmailChangeFragment(window.location.hash));
+      // Do not leave verification credentials in navigation, logs, or storage.
+      window.history.replaceState(null,'',window.location.pathname+window.location.search);
+    }
+  },[]);
+  async function confirm(event:FormEvent){
+    event.preventDefault();if(!challenge||!session||busy||done)return;
+    setBusy(true);setFailed(false);
+    try{
+      await api('/account/email-change/confirm',{method:'POST',body:JSON.stringify({...challenge,currentPassword})});
+      setChallenge(null);setDone(true);refreshSession();
+    }catch{setFailed(true);}finally{setBusy(false);setCurrentPassword('');}
+  }
+  return <section className="section-wrap account-shell" dir={locale==='ar'?'rtl':'ltr'}>
+    <div className="account-heading"><h1>{t('Confirmer mon changement d’e-mail','تأكيد تغيير البريد الإلكتروني','Confirm my email change')}</h1></div>
+    {done?<div className="state-box"><p role="status">{t('Adresse e-mail modifiée. Reconnectez-vous avec votre nouvelle adresse.','تم تغيير البريد الإلكتروني. سجّل الدخول باستخدام العنوان الجديد.','Email updated. Sign in again using your new address.')}</p><Link className="button primary" to="/account/login">{t('Se connecter','تسجيل الدخول','Sign in')}</Link></div>
+      :!challenge?<InlineNotice>{t('Le lien est incomplet. Ouvrez de nouveau le lien reçu par e-mail.','الرابط غير مكتمل. افتح الرابط المرسل بالبريد من جديد.','The link is incomplete. Reopen it from your email.')}</InlineNotice>
+      :sessionLoading?<p role="status">{t('Vérification de votre session.','جارٍ التحقق من الجلسة.','Checking your session.')}</p>
+      :!session?<div className="state-box"><p>{t('Connectez-vous dans un autre onglet avec votre adresse actuelle, puis ouvrez à nouveau le lien reçu.','سجّل الدخول في علامة تبويب أخرى باستخدام عنوانك الحالي، ثم افتح الرابط المرسل مجددًا.','Sign in in another tab with your current address, then reopen the email link.')}</p><a className="button primary" href="/account/login" target="_blank" rel="noopener noreferrer">{t('Se connecter','تسجيل الدخول','Sign in')}</a></div>
+      :<form className="account-form" onSubmit={confirm}>
+        <label>{t('Mot de passe actuel','كلمة المرور الحالية','Current password')}<input type="password" autoComplete="current-password" required maxLength={1024} value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)}/></label>
+        {failed&&<InlineNotice>{t('Impossible de confirmer. Vérifiez le mot de passe, la session et la validité du lien.','تعذر التأكيد. تحقق من كلمة المرور والجلسة وصلاحية الرابط.','Could not confirm. Check your password, session, and link validity.')}</InlineNotice>}
+        <button className="button primary" disabled={busy||!currentPassword} type="submit">{t('Confirmer le changement','تأكيد التغيير','Confirm change')}</button>
+      </form>}
+  </section>;
+}
+
 export function AccountPage() {
   const {locale,t}=useLocale(); const {session,sessionLoading,sessionError,refreshSession}=useShop();
   const navigate=useNavigate(); const [signingOut,setSigningOut]=useState(false),[logoutError,setLogoutError]=useState(false);
@@ -66,7 +100,7 @@ export function AccountPage() {
   if(sessionLoading)return <section className="section-wrap account-shell" dir={locale==='ar'?'rtl':'ltr'}><div className="state-box">{tx(t,'Chargement de votre espace…','جار تحميل حسابك…','Loading your account…')}</div></section>;
   if(!session)return <section className="section-wrap account-shell" dir={locale==='ar'?'rtl':'ltr'}><div className="account-heading"><h1>{tx(t,'Mon compte','حسابك بكل سهولة.','My account')}</h1><p>{sessionError?tx(t,'Impossible de vérifier votre session pour le moment.','تعذر التحقق من جلستك حالياً.','Your session cannot be checked right now.'):tx(t,'Connectez-vous pour consulter vos commandes et favoris.','سجّل الدخول لمتابعة طلباتك ومفضلاتك.','Sign in to view your orders and saved items.')}</p><Link className="button primary" to="/account/login">{tx(t,'Se connecter','تسجيل الدخول','Sign in')}</Link></div></section>;
   return <section className="section-wrap account-shell" dir={locale==='ar'?'rtl':'ltr'}><div className="account-heading"><h1>{tx(t,'Bonjour,','مرحباً،','Hello,')} {session.email}</h1><p>{tx(t,'Suivez vos commandes et retrouvez vos articles enregistrés.','تابع طلباتك واعثر على منتجاتك المحفوظة.','Follow your orders and find your saved pieces.')}</p><div className="account-shortcuts"><Link to="/wishlist"><Heart size={17}/>{tx(t,'Mes favoris','مفضلتي','My wishlist')}</Link><Link to="/tracking"><Package size={17}/>{tx(t,'Suivre une commande','تتبع طلب','Track an order')}</Link><button onClick={logout} disabled={signingOut}><LogOut size={17}/>{tx(t,'Se déconnecter','تسجيل الخروج','Sign out')}</button></div>{logoutError&&<InlineNotice>{tx(t,'Déconnexion impossible. Réessayez.','تعذر تسجيل الخروج. حاول مرة أخرى.','Unable to sign out. Try again.')}</InlineNotice>}</div>
-    <div className="account-personal-details"><ProfilePanel/><AddressBook/></div>
+    <div className="account-personal-details"><ProfilePanel/><AddressBook/><AccountSecurityPreferences/></div>
     <section className="account-orders"><div className="account-section-heading"><div><h2>{tx(t,'Mes commandes','طلباتي','My orders')}</h2></div><button className="account-icon-action" onClick={resource.reload} aria-label={tx(t,'Actualiser','تحديث','Refresh')}><RotateCw size={17}/></button></div>
     {resource.loading&&<div className="state-box">{tx(t,'Chargement des commandes…','جار تحميل الطلبات…','Loading orders…')}</div>}{resource.error&&<div className="state-box"><p>{niceError(resource.error,t)}</p><button className="button secondary" onClick={resource.reload}>{tx(t,'Réessayer','حاول مجدداً','Try again')}</button></div>}{!resource.loading&&!resource.error&&resource.data?.items.length===0&&<div className="state-box">{tx(t,'Aucune commande pour le moment.','لا توجد طلبات حالياً.','No orders yet.')} <Link to="/shop">{tx(t,'Découvrir la collection','اكتشف المجموعة','Explore the collection')}</Link></div>}
     {!!resource.data?.items.length&&<><div className="account-order-list">{resource.data.items.map(order=><Link className="account-order-row" key={order.order_id} to={`/account/orders/${encodeURIComponent(order.order_id)}`}><div><strong>#{order.reference}</strong><span>{date(order.created_at,locale)}</span></div><span className={`order-status status-${order.status}`}>{orderStatus(order.status,t)}</span><strong>{money(order.total_minor,locale)}</strong><ArrowRight size={17}/></Link>)}</div><div className="account-paging"><button className="button secondary" disabled={!offset} onClick={()=>setOffset(Math.max(0,offset-20))}>{tx(t,'Précédent','السابق','Previous')}</button><button className="button secondary" disabled={resource.data?.next_offset===null||resource.data?.next_offset===undefined} onClick={()=>{const next=resource.data?.next_offset;if(next!==null&&next!==undefined)setOffset(next);}}>{tx(t,'Suivant','التالي','Next')}</button></div></>}
@@ -85,7 +119,8 @@ function sessionErrorText(error:ApiError|null,t:(fr:string,ar:string,en:string)=
 
 export function OrderPage({guest=false}:{guest?:boolean}) {
   const {id=''}=useParams(); const {locale,t}=useLocale(); const {session,sessionLoading}=useShop();
-  const resource=useResource<OrderDetail>(id&&(guest||session)?`${guest?'/account/guest/orders/':'/account/orders/'}${encodeURIComponent(id)}`:null);
+  const resource=useResource<OrderDetail>(id&&(!guest||!hostedPublicPreview)&&(guest||session)?`${guest?'/account/guest/orders/':'/account/orders/'}${encodeURIComponent(id)}`:null);
+  if(guest&&hostedPublicPreview)return <section className="section-wrap account-shell"><div className="state-box">{tx(t,'Le suivi sera disponible après l’ouverture des commandes.','سيكون تتبع الطلبات متاحًا بعد فتح باب الطلبات.','Tracking will be available after orders open.')}</div></section>;
   if(!guest&&sessionLoading)return <section className="section-wrap account-shell"><div className="state-box">{tx(t,'Chargement…','جار التحميل…','Loading…')}</div></section>;
   if(!guest&&!session)return <section className="section-wrap account-shell" dir={locale==='ar'?'rtl':'ltr'}><div className="state-box"><p>{tx(t,'Connectez-vous pour consulter cette commande.','سجّل الدخول لمتابعة هذا الطلب.','Sign in to view this order.')}</p><Link className="button primary" to="/account/login">{tx(t,'Se connecter','تسجيل الدخول','Sign in')}</Link></div></section>;
   return <section className="section-wrap account-shell" dir={locale==='ar'?'rtl':'ltr'}><Link className="account-back" to={guest?'/tracking':'/account'}>{locale==='ar'?<ArrowRight size={16}/>:<ArrowLeft size={16}/>} {tx(t,'Retour','عودة','Back')}</Link>{resource.loading?<div className="state-box">{tx(t,'Chargement de la commande…','جار تحميل الطلب…','Loading order…')}</div>:resource.error||!resource.data?<div className="state-box"><p>{niceError(resource.error,t)}</p><button className="button secondary" onClick={resource.reload}>{tx(t,'Réessayer','حاول مجدداً','Try again')}</button></div>:<OrderDetails order={resource.data} locale={locale} t={t}/>}</section>;
@@ -95,8 +130,9 @@ function OrderDetails({order,locale,t}:{order:OrderDetail;locale:string;t:(fr:st
 export function TrackingPage({redeem=false}:{redeem?:boolean}) {
   const {locale,t}=useLocale(); const [reference,setReference]=useState(''),[email,setEmail]=useState(''),[challengeId,setChallengeId]=useState(''),[token,setToken]=useState(''),[state,setState]=useState<GuestTrackingState>('idle'),[error,setError]=useState('');
   useEffect(()=>{const fragment=new URLSearchParams(window.location.hash.slice(1));const id=fragment.get('challenge_id');const raw=fragment.get('token');if(id&&raw){setChallengeId(id);setToken(raw);}if(window.location.hash)window.history.replaceState(null,'',window.location.pathname+window.location.search);},[]);
-  const request=async(event:FormEvent)=>{event.preventDefault();setError('');setState('requesting');try{await api('/account/guest/tracking/request',{method:'POST',body:JSON.stringify({reference,email,locale})});setState('requested');}catch(e){setError(niceError(e instanceof ApiError?e:null,t));setState('error');}};
-  const redeemAccess=async()=>{if(!challengeId||!token)return;setError('');setState('redeeming');try{const result=await api<{status:string;order_id:string}>('/account/guest/tracking/redeem',{method:'POST',body:JSON.stringify({challengeId,token})});setToken('');setState('verified');window.location.assign(`/orders/guest/${encodeURIComponent(result.order_id)}`);}catch(e){setError(tx(t,'Le lien est invalide ou expiré. Demandez un nouveau lien de suivi.','الرابط غير صالح أو منتهي. اطلب رابط تتبع جديداً.','This link is invalid or expired. Request a new tracking link.'));setState('error');}};
+  const request=async(event:FormEvent)=>{event.preventDefault();if(hostedPublicPreview)return;setError('');setState('requesting');try{await api('/account/guest/tracking/request',{method:'POST',body:JSON.stringify({reference,email,locale})});setState('requested');}catch(e){setError(niceError(e instanceof ApiError?e:null,t));setState('error');}};
+  const redeemAccess=async()=>{if(hostedPublicPreview||!challengeId||!token)return;setError('');setState('redeeming');try{const result=await api<{status:string;order_id:string}>('/account/guest/tracking/redeem',{method:'POST',body:JSON.stringify({challengeId,token})});setToken('');setState('verified');window.location.assign(`/orders/guest/${encodeURIComponent(result.order_id)}`);}catch(e){setError(tx(t,'Le lien est invalide ou expiré. Demandez un nouveau lien de suivi.','الرابط غير صالح أو منتهي. اطلب رابط تتبع جديداً.','This link is invalid or expired. Request a new tracking link.'));setState('error');}};
   const redeemReady=redeem&&Boolean(challengeId&&token);
+  if(hostedPublicPreview)return <section className="section-wrap account-shell" dir={locale==='ar'?'rtl':'ltr'}><div className="state-box">{tx(t,'Le suivi sera disponible après l’ouverture des commandes.','سيكون تتبع الطلبات متاحًا بعد فتح باب الطلبات.','Tracking will be available after orders open.')}</div></section>;
   return <section className="section-wrap account-shell tracking-shell" dir={locale==='ar'?'rtl':'ltr'}><div className="account-heading"><h1>{tx(t,'Suivre ma commande','تتبع طلبي','Track my order')}</h1><p>{tx(t,'Un lien de vérification sera envoyé à l’adresse utilisée lors de la commande.','سنرسل رابط تحقق إلى البريد المستخدم في الطلب.','We’ll send a verification link to the email used for the order.')}</p></div>{redeemReady?<div className="guest-redeem-box"><ShieldCheck size={27}/><h2>{tx(t,'Vérifier l’accès à la commande','تحقق من الوصول للطلب','Verify order access')}</h2><p>{tx(t,'La vérification ne démarre qu’après votre action.','لن يبدأ التحقق إلا بعد موافقتك.','Verification starts only after you choose to continue.')}</p><button className="button primary" disabled={state==='redeeming'} onClick={()=>void redeemAccess()}>{state==='redeeming'?tx(t,'Vérification…','جار التحقق…','Verifying…'):tx(t,'Afficher ma commande','عرض طلبي','View my order')}</button>{error&&<InlineNotice>{error}</InlineNotice>}</div>:<form className="tracking-form" onSubmit={request}><label>{tx(t,'Référence de commande','مرجع الطلب','Order reference')}<input required value={reference} onChange={e=>setReference(e.target.value.trim())} maxLength={128} autoComplete="off"/></label><label>{tx(t,'Adresse e-mail de la commande','البريد الإلكتروني للطلب','Order email')}<input required type="email" value={email} onChange={e=>setEmail(e.target.value)} maxLength={254} autoComplete="email"/></label><button className="button primary" disabled={state==='requesting'}>{state==='requesting'?tx(t,'Envoi…','جار الإرسال…','Sending…'):tx(t,'Envoyer le lien sécurisé','إرسال رابط آمن','Send secure link')}</button>{state==='requested'&&<InlineNotice kind="success">{tx(t,'Si les informations correspondent, un lien sera envoyé à cette adresse.','إذا تطابقت المعلومات، فسيتم إرسال رابط إلى هذا البريد.','If the details match, a link will be sent to this address.')}</InlineNotice>}{error&&<InlineNotice>{error}</InlineNotice>}</form>}</section>;
 }

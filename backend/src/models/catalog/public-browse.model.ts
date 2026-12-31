@@ -4,12 +4,18 @@ import type { QueryExecutor } from "./trackiha-source.model.js";
 const page = z.string().regex(/^(0|[1-9]\d{0,4})$/).transform(Number);
 const slug = z.string().min(1).max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 const money = z.string().regex(/^(?:0|[1-9]\d{0,8})(?:\.\d{1,2})?$/);
+// PostgreSQL numeric division can emit redundant trailing zeroes for exact
+// centimes. Normalize only those zeroes, never round a sub-centime value.
+const dbMoney = z.string().regex(/^(?:0|[1-9]\d{0,9})(?:\.\d{1,2}0{0,30})?$/).transform(value => {
+  const [whole, fraction = ""] = value.split(".");
+  return fraction.length ? whole + "." + fraction.slice(0, 2) : whole;
+});
 const optionFacet = z.string().trim().min(1).max(120);
 const publicProduct = z.object({ id: z.string().uuid(), slug, locale: z.enum(["fr", "ar", "en"]), name: z.string().min(1), description: z.string().nullable(),
   categories: z.array(z.object({ slug, name: z.string().min(1) }).strict()),
   images: z.array(z.object({ url: z.string().url(), alt_text: z.string().nullable(), sort_order: z.number().int().nonnegative() }).strict()),
   variants: z.array(z.object({ id: z.string().uuid(), options: z.array(z.object({ type: z.string(), label: z.string(), code: z.string() }).strict()),
-    sell_price_dzd: money, base_sell_price_dzd: money, sale_discount_dzd: money, on_sale: z.boolean(),
+    sell_price_dzd: dbMoney, base_sell_price_dzd: dbMoney, sale_discount_dzd: dbMoney, on_sale: z.boolean(),
     availability: z.object({ in_stock: z.boolean(), total_quantity: z.string().regex(/^\d+(?:\.\d{1,3})?$/) }).strict(), observed_at: z.string().datetime({ offset: true }) }).strict()).min(1) }).strict();
 export const publicBrowseQuery = z.object({
   locale: z.enum(["fr", "ar", "en"]).default("fr"),
@@ -39,8 +45,8 @@ export const readPublicBrowse = async (db: QueryExecutor, storeId: string, query
   const { rows } = await db.query<{ result: unknown }>(PUBLIC_BROWSE_SQL, [storeId, query.locale, query.q ?? null,
     query.limit, query.offset, query.category ?? null, query.available ?? null, query.minPrice ?? null,
     query.maxPrice ?? null, query.sale ?? null, query.sort, JSON.stringify(optionFilters), productSlug]);
-  if (!rows[0] || !isPublicPage(rows[0].result)) throw new Error("invalid browse result");
-  return rows[0].result;
+  if (!rows[0]) throw new Error("invalid browse result");
+  return parsePublicPage(rows[0].result);
 };
 
 const parseOptions = (value: string): Array<{ type: string; code: string }> | null => {
@@ -51,10 +57,10 @@ const parseOptions = (value: string): Array<{ type: string; code: string }> | nu
     return result.data;
   } catch { return null; }
 };
-const isPublicPage = (value: unknown): value is Record<string, unknown> => {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+const parsePublicPage = (value: unknown) => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("invalid browse result");
   const v = value as Record<string, unknown>;
   const schema = z.object({ items: z.array(publicProduct), page: z.object({ limit: z.number().int().min(1).max(100), offset: z.number().int().min(0).max(10000),
     total: z.number().int().nonnegative(), hasMore: z.boolean(), nextOffset: z.number().int().nullable() }).strict() }).strict();
-  return schema.safeParse(value).success;
+  return schema.parse(value);
 };

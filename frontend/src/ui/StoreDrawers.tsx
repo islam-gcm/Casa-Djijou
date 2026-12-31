@@ -4,6 +4,7 @@ import {ArrowLeft,ArrowRight,ChevronDown,Heart,MapPin,Minus,Plus,ShoppingBag,Use
 import type {Category} from '../api/types';
 import {useLocale} from './preferences';
 import {useShop} from './shop';
+import {hostedPublicPreview} from '../features/admin/pilot-mode';
 import {whatsappContact} from './brand';
 
 function SidePanel({open,onClose,title,side,children}:{open:boolean;onClose:()=>void;title:string;side:'start'|'end';children:ReactNode}){
@@ -69,7 +70,7 @@ export function BagDrawer({open,onClose}:{open:boolean;onClose:()=>void}){
       </div>
     </article>)}</div>
     <div className="drawer-cart-footer"><div><span>{t('Sous-total estimé','المجموع التقديري','Estimated subtotal')}</span><strong>{money(subtotal)}</strong></div><p>{t('Les frais de livraison seront calculés à la commande.','تحسب رسوم التوصيل عند الطلب.','Delivery is calculated at checkout.')}</p>
-      <Link className="button primary" to="/checkout" onClick={onClose}>{t('Commander','إتمام الطلب','Checkout')}</Link><Link className="button secondary" to="/cart" onClick={onClose}>{t('Voir mon panier','عرض السلة','View bag')}</Link></div></>:<div className="drawer-empty"><ShoppingBag size={33} strokeWidth={1}/><h3>{t('Votre panier est vide','سلتك فارغة','Your bag is empty')}</h3><Link className="button primary button-sweep" to="/shop" onClick={onClose}><span>{t('Découvrir la collection','اكتشف المجموعة','Explore the collection')}</span></Link></div>}
+      <Link className="button primary" to="/checkout" onClick={onClose}>{hostedPublicPreview?t('Calculer le total','حساب الإجمالي','Review total'):t('Commander','إتمام الطلب','Checkout')}</Link><Link className="button secondary" to="/cart" onClick={onClose}>{t('Voir mon panier','عرض السلة','View bag')}</Link></div></>:<div className="drawer-empty"><ShoppingBag size={33} strokeWidth={1}/><h3>{t('Votre panier est vide','سلتك فارغة','Your bag is empty')}</h3><Link className="button primary button-sweep" to="/shop" onClick={onClose}><span>{t('Découvrir la collection','اكتشف المجموعة','Explore the collection')}</span></Link></div>}
   </SidePanel>;
 }
 

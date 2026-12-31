@@ -3,6 +3,7 @@ import {ArrowLeft,ArrowRight,ChevronDown,Heart,Menu,Search,ShoppingBag,UserRound
 import {Link,Outlet,useLocation} from 'react-router-dom';
 import {useLocale} from './preferences';
 import {useShop} from './shop';
+import {hostedPublicPreview} from '../features/admin/pilot-mode';
 import {useResource} from '../api/client';
 import type {Category,PublicPage} from '../api/types';
 import {ProductCard} from '../features/catalog';
@@ -61,7 +62,7 @@ export function StoreLayout(){
   return <>
     <a className="skip-link" href="#main">{t('Aller au contenu','انتقل إلى المحتوى','Skip to content')}</a>
     {import.meta.env.DEV&&import.meta.env.MODE==="client-demo"&&<div className="announcement" role="status">{t("Démonstration privée — Produits et prix fictifs, commandes désactivées","عرض خاص — منتجات وأسعار تجريبية، الطلبات معطلة","Private demo — Sample products and prices, checkout disabled")}</div>}
-    <div className="announcement"><span>{t('Paiement à la livraison','الدفع عند الاستلام','Cash on delivery')}</span><span className="announcement-dash"/><span>{t('À domicile ou en point relais','في المنزل أو نقطة الاستلام','Home or pickup delivery')}</span></div>
+    <div className="announcement"><span>{hostedPublicPreview?t('Commandes bientôt disponibles','الطلبات متاحة قريبًا','Orders opening soon'):t('Paiement à la livraison','الدفع عند الاستلام','Cash on delivery')}</span><span className="announcement-dash"/><span>{t('À domicile ou en point relais','في المنزل أو نقطة الاستلام','Home or pickup delivery')}</span></div>
     <header ref={header} className="store-header" onMouseLeave={closeCategory} onBlur={e=>{if(e.relatedTarget instanceof Node&&!e.currentTarget.contains(e.relatedTarget))closeCategory();}}>
       <div className={'header-shade'+(categoryOpen?' is-open':'')} onPointerEnter={closeCategory} onClick={closeCategory} aria-hidden="true"/>
       <div className="header-row">
@@ -138,7 +139,7 @@ export function HomePage(){
       {catalogue.loading?<div className="home-products" aria-label={t('Chargement des produits','تحميل المنتجات','Loading products')}>{[0,1,2,3].map(i=><div key={i} className="product-skeleton"><div/><span/><span/></div>)}</div>:catalogue.error?<div className="collection-status" role="status"><p>{t('Boutique momentanément indisponible.','المتجر غير متاح حاليًا.','The shop is temporarily unavailable.')}</p><button className="text-link" onClick={catalogue.reload}>{t('Réessayer','إعادة المحاولة','Try again')}</button></div>:catalogue.data?.items.length?<div className="home-products">{catalogue.data.items.map(p=><ProductCard key={p.id} product={p}/>)}</div>:<div className="collection-status"><p>{t('Aucune nouveauté pour le moment.','لا توجد منتجات جديدة حاليًا.','No new arrivals yet.')}</p><Link className="text-link" to="/shop">{t('Voir la boutique','عرض المتجر','Browse the shop')}</Link></div>}
     </section>
     <div className="service-strip">
-      <div><ShoppingBag size={22}/><span>{t('Paiement à la livraison','الدفع عند الاستلام','Cash on delivery')}</span></div>
+      <div><ShoppingBag size={22}/><span>{hostedPublicPreview?t('Commandes bientôt disponibles','الطلبات متاحة قريبًا','Orders opening soon'):t('Paiement à la livraison','الدفع عند الاستلام','Cash on delivery')}</span></div>
       <div><MapPin size={22}/><Link to="/delivery">{t('Livraison et retours','التوصيل والإرجاع','Delivery & returns')}</Link></div>
       <div><SupportLink/></div>
     </div>

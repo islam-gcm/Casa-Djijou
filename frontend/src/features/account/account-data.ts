@@ -1,5 +1,14 @@
 import type { Locale } from '../../api/types';
 
+export function parseEmailChangeFragment(fragment:string):{requestId:string;token:string}|null {
+  const query=new URLSearchParams(fragment.startsWith('#')?fragment.slice(1):fragment);
+  const requestId=query.get('request_id'),token=query.get('token');
+  if(query.getAll('request_id').length!==1||query.getAll('token').length!==1||
+    !requestId||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)||
+    !token||!/^[A-Za-z0-9_-]{43}$/.test(token))return null;
+  return {requestId,token};
+}
+
 export const profileUpdateBody=(name:string,phone:string,locale:Locale)=>({
   name:name.trim()||null,
   phone:phone.trim()||null,

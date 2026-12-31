@@ -1,4 +1,6 @@
 import {useCallback,useEffect,useState} from 'react';
+import {hostedPublicPreview} from '../features/admin/pilot-mode';
+import {publicPreviewBlocksOrderPlacement} from '../features/checkout/preview-policy';
 
 export class ApiError extends Error {
   constructor(public status:number,public code:string,public requestId?:string){
@@ -8,6 +10,7 @@ export class ApiError extends Error {
 type Envelope<T>={data?:T;error?:{code?:string};request_id?:string};
 export async function api<T>(path:string,init:RequestInit={}):Promise<T>{
   if(!path.startsWith('/')||path.startsWith('//'))throw new ApiError(0,'INVALID_REQUEST');
+  if(publicPreviewBlocksOrderPlacement(hostedPublicPreview,path,init.method))throw new ApiError(403,'CHECKOUT_UNAVAILABLE');
   const headers=new Headers(init.headers);
   headers.set('Accept','application/json');
   if(typeof init.body==='string'&&!headers.has('Content-Type'))headers.set('Content-Type','application/json');

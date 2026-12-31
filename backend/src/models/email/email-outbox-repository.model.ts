@@ -8,9 +8,11 @@ const isUuid = (value: unknown): value is string => typeof value === "string" &&
 
 // One statement holds the selected row lock until its claim is persisted.
 // Execute with an autocommit database client (never an uncommitted transaction).
-const makeClaimEmailSql=(emailChangeEnabled:boolean)=>{
+const accountKinds=new Set<TransactionalEmailKind>(["account_verify","password_reset"]);
+const extendedAccountKinds=new Set<TransactionalEmailKind>([...accountKinds,"email_change_verify","email_change_notice"]);
+const makeClaimEmailSql=(emailChangeEnabled:boolean,accountOnly=false)=>{
   const effectivePriority=emailChangeEnabled?"CASE WHEN event_kind IN ('email_change_verify','email_change_notice') THEN 0 ELSE priority END":"priority";
-  const allowedKinds=emailChangeEnabled?"'account_verify','password_reset','guest_order_access','order_placed','email_change_verify','email_change_notice'":"'account_verify','password_reset','guest_order_access','order_placed'";
+  const allowedKinds=accountOnly?(emailChangeEnabled?"'account_verify','password_reset','email_change_verify','email_change_notice'":"'account_verify','password_reset'"):(emailChangeEnabled?"'account_verify','password_reset','guest_order_access','order_placed','email_change_verify','email_change_notice'":"'account_verify','password_reset','guest_order_access','order_placed'");
   return `WITH candidate AS (
   SELECT id,${effectivePriority} AS priority FROM commerce.email_outbox
   WHERE store_id = $1::uuid AND status = 'pending' AND event_kind IN (${allowedKinds})
@@ -31,6 +33,8 @@ RETURNING event.id, event.store_id, event.event_kind, event.aggregate_id, event.
 };
 export const claimEmailSql=makeClaimEmailSql(false);
 export const claimEmailChangeEnabledSql=makeClaimEmailSql(true);
+export const claimAccountEmailSql=makeClaimEmailSql(true,true);
+const claimCoreAccountEmailSql=makeClaimEmailSql(false,true);
 
 export const finishEmailSql = `WITH finished AS (
  UPDATE commerce.email_outbox
@@ -58,23 +62,26 @@ export const finishEmailSql = `WITH finished AS (
  RETURNING challenge.id
 ) SELECT id FROM finished`;
 
+// Account-only preview never claims or finishes guest tracking or order messages.
+export const finishAccountEmailSql=finishEmailSql.split(", guest_delivery AS (")[0]!
+  .replace("AND ($4 <> 'accepted'", "AND event_kind IN ('account_verify','password_reset','email_change_verify','email_change_notice')\n   AND ($4 <> 'accepted'")+" SELECT id FROM finished";
 /** Store-scoped production persistence contract. Requires reviewed commerce grants and an autocommit executor. */
-export const createEmailOutboxRepository = (db: QueryExecutor, storeId: string, options:{emailChangeEnabled?:boolean}={}): EmailOutboxRepository => {
+export const createEmailOutboxRepository = (db: QueryExecutor, storeId: string, options:{emailChangeEnabled?:boolean;accountOnly?:boolean}={}): EmailOutboxRepository => {
   if (!isUuid(storeId)) throw new Error("Invalid outbox store configuration");
   const finish = async (id: string, token: string, status: "accepted" | "uncertain" | "blocked", messageId: string | null, failure: string | null): Promise<void> => {
     if (!isUuid(id) || !isUuid(token)) throw new Error("Invalid outbox claim identity");
-    const result = await db.query<{id:string}>(finishEmailSql, [storeId,id,token,status,messageId,failure]);
+    const result = await db.query<{id:string}>(options.accountOnly?finishAccountEmailSql:finishEmailSql, [storeId,id,token,status,messageId,failure]);
     if (result.rows.length !== 1 || result.rows[0]?.id.toLowerCase() !== id.toLowerCase()) throw new Error("Outbox claim is no longer current");
   };
   return {
     async claimNext(): Promise<ClaimedEmail | null> {
-      const sql=options.emailChangeEnabled?claimEmailChangeEnabledSql:claimEmailSql;
+      const sql=options.accountOnly?(options.emailChangeEnabled?claimAccountEmailSql:claimCoreAccountEmailSql):(options.emailChangeEnabled?claimEmailChangeEnabledSql:claimEmailSql);
       const result = await db.query<Record<string, unknown>>(sql,[storeId]);
       if (!result.rows.length) return null;
       const row = result.rows[0]!;
       const kind = row.event_kind as TransactionalEmailKind;
       if (result.rows.length !== 1 || !isUuid(row.id) || !isUuid(row.store_id) || row.store_id.toLowerCase() !== storeId.toLowerCase() ||
-          !isUuid(row.aggregate_id) || !isUuid(row.claim_token) || !(options.emailChangeEnabled?extendedKinds:kinds).has(kind) || typeof row.event_version !== "number" || !Number.isSafeInteger(row.event_version) || row.event_version < 1 ||
+          !isUuid(row.aggregate_id) || !isUuid(row.claim_token) || !(options.accountOnly?(options.emailChangeEnabled?extendedAccountKinds:accountKinds):(options.emailChangeEnabled?extendedKinds:kinds)).has(kind) || typeof row.event_version !== "number" || !Number.isSafeInteger(row.event_version) || row.event_version < 1 ||
           row.priority !== (kind === "order_placed" ? 1 : 0)) throw new Error("Invalid outbox claim result");
       return Object.freeze({ id:row.id, storeId:row.store_id, kind, aggregateId:row.aggregate_id, eventVersion:row.event_version, claimToken:row.claim_token, priority:kind === "order_placed" ? "order" : "account" });
     },
