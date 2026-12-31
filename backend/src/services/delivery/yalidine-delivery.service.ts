@@ -69,10 +69,20 @@ export const createYalidineDeliveryService = (reader: YalidineHttpReader, now: (
   };
   const readCenters=async (wilayaId:number,communeId:number)=>{
     const entry=await get(`/centers/?wilaya_id=${wilayaId}`),rows = completeRows(entry.data);
-    const locations=unique(rows.map(r=>{
-      if (!positive(r.center_id) || !label(r.name) || !label(r.address) || !positive(r.commune_id) || r.wilaya_id!==wilayaId) throw new Error("Invalid carrier center");
+    // Validate identity, uniqueness and geography for every row before filtering.
+    // A complete carrier page can contain an unusable display label. Do not
+    // suppress unrelated verified centers or invent a name/address for that row.
+    const identified=unique(rows.map(r=>{
+      if (!positive(r.center_id) || !positive(r.commune_id) || r.wilaya_id!==wilayaId) throw new Error("Invalid carrier center");
       return {id:r.center_id,name:r.name,address:r.address,communeId:r.commune_id};
-    })).filter(r=>r.communeId===communeId);
+    }));
+    const locations:DeliveryCenter[]=identified.flatMap(r=>{
+      if(r.communeId!==communeId)return [];
+      const name=typeof r.name==="string"?r.name.trim():null,address=typeof r.address==="string"?r.address.trim():null;
+      // Whitespace normalization only; never coerce missing or invalid labels.
+      if(!label(name)||!label(address))return [];
+      return [{id:r.id,name,address,communeId:r.communeId}];
+    });
     return {locations,observedAt:entry.observedAt};
   };
   const wilayas=async ():Promise<DeliveryWilaya[]> => (await readWilayas()).locations;
