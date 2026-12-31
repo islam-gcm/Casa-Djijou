@@ -22,6 +22,8 @@
 .checkout-choice label, .checkout-accept { display: flex; align-items: center; gap: .55rem; }
 .checkout-inline { justify-content: flex-start; flex-wrap: wrap; margin-top: 1rem; }
 .checkout-inline span { color: var(--muted); font-size: .88rem; }
+.checkout-rate { justify-content: space-between; padding: .85rem 1rem; border: 1px solid var(--line); border-radius: calc(var(--radius) * .7); background: var(--bg); min-height: 3rem; }
+.checkout-rate strong { font-size: 1.05rem; white-space: nowrap; }
 .checkout-promo { max-width: 28rem; margin-bottom: 1rem; }
 .checkout-review dl { display: grid; gap: .7rem; margin: 1rem 0; }
 .checkout-preview-lines { list-style: none; display: grid; gap: .6rem; padding: 0 0 1rem; margin: 0; border-bottom: 1px solid var(--line); }
