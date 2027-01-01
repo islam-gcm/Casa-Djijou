@@ -12,6 +12,10 @@ type Envelope<T>={data?:T;error?:{code?:string};request_id?:string};
 export async function api<T>(path:string,init:RequestInit={}):Promise<T>{
   if(!path.startsWith('/')||path.startsWith('//'))throw new ApiError(0,'INVALID_REQUEST');
   if(publicPreviewBlocksOrderPlacement(hostedPublicPreview,path,init.method))throw new ApiError(403,'CHECKOUT_UNAVAILABLE');
+  // Account mutations without parameters still require a JSON body at the server's origin/CSRF guard.
+  const method=(init.method??'GET').toUpperCase();
+  const bodylessAccountMutation=(method==='POST'&&path==='/account/logout')||(method==='PUT'&&/^\/account\/addresses\/[^/]+\/default$/.test(path))||(method==='DELETE'&&/^\/account\/addresses\/[^/]+$/.test(path));
+  if(bodylessAccountMutation&&init.body==null)init={...init,body:'{}'};
   const headers=new Headers(init.headers);
   headers.set('Accept','application/json');
   if(typeof init.body==='string'&&!headers.has('Content-Type'))headers.set('Content-Type','application/json');
