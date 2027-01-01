@@ -43,7 +43,7 @@ export default defineConfig(({mode,command})=>{
   validateHostedCatalogueBuild(env,command);
   if(mode==='site-rollback'&&env.VITE_SITE_TEST_READ_ONLY!=='true')throw Error('Site Test read-only configuration is required.');
   return {
-    plugins:[react(),...(clientDemo?[privateClientDemo()]:env.VITE_SITE_TEST_READ_ONLY==='true'?[siteTestReadOnly(mode==='site-rollback')]:[])],
+    plugins:[react(),{name:'casa-seo-build-marker',transformIndexHtml(html){const enabled=command==='build'&&env.VITE_HOSTED_PUBLIC_PREVIEW==='true'&&env.VITE_HOSTED_CLIENT_CATALOGUE!=='true'&&env.VITE_HOSTED_SITE_TEST_READ_ONLY!=='true';return html.replace('name="casa-public-preview-build" content="false"',`name="casa-public-preview-build" content="${enabled?'true':'false'}"`);}},...(clientDemo?[privateClientDemo()]:env.VITE_SITE_TEST_READ_ONLY==='true'?[siteTestReadOnly(mode==='site-rollback')]:[])],
     resolve:{dedupe:['react','react-dom']},
     optimizeDeps:{include:['react','react-dom','react-dom/client','react-router-dom','@supabase/supabase-js']},
     server:{

@@ -1,5 +1,5 @@
 .account-auth { display: grid; grid-template-columns: minmax(0, 1fr) minmax(420px, .82fr); min-height: min(780px, calc(100vh - 150px)); background: var(--bg); color: var(--ink); }
-.account-auth-photo { min-height: 100%; position: relative; display: flex; align-items: end; padding: clamp(2rem, 6vw, 5rem); background: linear-gradient(180deg, transparent 35%, rgba(25,24,21,.62)), url('/hero-still.png') center/cover no-repeat; color: #fff; }
+.account-auth-photo { min-height: 100%; position: relative; display: flex; align-items: end; padding: clamp(2rem, 6vw, 5rem); background: linear-gradient(180deg, transparent 35%, rgba(25,24,21,.62)), url('/hero-still-1600.jpg') center/cover no-repeat; color: #fff; }
 .account-auth-photo > div { max-width: 27rem; }
 .account-auth-photo .eyebrow { letter-spacing: .15em; font-size: .72rem; }
 .account-auth-photo p { font: 500 clamp(1.8rem, 3.5vw, 3.2rem)/1.12 var(--heading); margin: .6rem 0 0; }
@@ -108,3 +108,9 @@
 .account-danger-action { color: #a64c39; }
 .account-address-card .account-profile-form .account-address-actions { grid-column: 1 / -1; }
 @media (max-width: 640px) { .account-profile-form { grid-template-columns: 1fr; } .account-address-card { grid-template-columns: 1fr; } .account-address-actions { justify-content: start; } .account-panel .account-section-heading { align-items: flex-start; gap: .8rem; } .account-address-add { max-width: 11rem; } }
+
+@media (max-width: 760px) { .account-auth-photo { background-image: linear-gradient(180deg, transparent 35%, rgba(25,24,21,.62)), url('/hero-still-800.jpg'); } }
+
+.account-notice.info { border-color: var(--line); background: var(--surface); }
+.account-notice.info svg { color: var(--accent); }
+@media (max-width: 760px) { .account-auth-photo { min-height: 10rem; } }

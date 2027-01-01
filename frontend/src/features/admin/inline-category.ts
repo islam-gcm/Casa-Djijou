@@ -8,8 +8,22 @@ export type CategoryCreatePayload=Pick<InlineCategoryDraft,'slug'|'names'|'paren
 export type PendingCategory={id:string|null;slug:string};
 
 export const blankInlineCategory=():InlineCategoryDraft=>({slug:'',names:{fr:'',ar:'',en:''},parentId:null,automaticSlug:true});
+export function suggestCategorySlug(name:string,rows:readonly Pick<CategoryRow,'slug'>[]):string {
+ const base=productSlugFromFrenchName(name);
+ if(!base)return '';
+ const taken=new Set(rows.map(row=>row.slug));
+ if(!taken.has(base))return base;
+ for(let number=2;;number++){
+  const suffix=`-${number}`;
+  const candidate=base.slice(0,120-suffix.length).replace(/-+$/g,'')+suffix;
+  if(!taken.has(candidate))return candidate;
+ }
+}
+export function updateCategoryName(draft:InlineCategoryDraft,locale:keyof Names,value:string,rows:readonly Pick<CategoryRow,'slug'>[]):InlineCategoryDraft {
+ return {...draft,names:{...draft.names,[locale]:value},slug:locale==='fr'&&draft.automaticSlug?suggestCategorySlug(value,rows):draft.slug};
+}
 export function updateInlineCategoryName(draft:InlineCategoryDraft,locale:keyof Names,value:string):InlineCategoryDraft {
- return {...draft,names:{...draft.names,[locale]:value},slug:locale==='fr'&&draft.automaticSlug?productSlugFromFrenchName(value):draft.slug};
+ return updateCategoryName(draft,locale,value,[]);
 }
 export function inlineCategoryIssues(draft:InlineCategoryDraft,rows:readonly CategoryRow[],ready:boolean,selectedCount:number){
  const issues:('list'|'names'|'slug'|'duplicate'|'parent'|'limit')[]=[];

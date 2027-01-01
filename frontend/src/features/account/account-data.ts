@@ -1,5 +1,10 @@
 import type { Locale } from '../../api/types';
 
+export function validNewCustomerPassword(value:string):boolean {
+  const normalized=value.normalize('NFC');
+  return [...normalized].length>=8 && /[A-Z]/.test(normalized) && /[0-9]/.test(normalized) && new TextEncoder().encode(value).length<=1024 && new TextEncoder().encode(normalized).length<=1024;
+}
+
 export function parseEmailChangeFragment(fragment:string):{requestId:string;token:string}|null {
   const query=new URLSearchParams(fragment.startsWith('#')?fragment.slice(1):fragment);
   const requestId=query.get('request_id'),token=query.get('token');

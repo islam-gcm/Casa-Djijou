@@ -5,7 +5,7 @@ import type { Locale } from '../../api/types';
 import { useLocale } from '../../ui/preferences';
 import { useShop } from '../../ui/shop';
 import { useNavigate } from 'react-router-dom';
-import { profileUpdateBody } from './account-data';
+import { profileUpdateBody,validNewCustomerPassword } from './account-data';
 
 type Profile = { id:string; email:string; name:string|null; phone:string|null; locale:Locale };
 type Address = { id:string; nickname:string|null; recipient_name:string; phone:string; street_address:string; wilaya_id:string; commune_id:string; dataset_version_id:string; wilaya_code_snapshot:number; commune_code_snapshot:number; is_default:boolean };
@@ -69,7 +69,7 @@ export function AccountSecurityPreferences(){
   }
   const [currentPassword,setCurrentPassword]=useState(''),[newPassword,setNewPassword]=useState(''),[passwordBusy,setPasswordBusy]=useState(false),[passwordFailed,setPasswordFailed]=useState(false);
   async function changePassword(event:FormEvent){
-    event.preventDefault();if(passwordBusy||!currentPassword||newPassword.length<15)return;
+    event.preventDefault();if(passwordBusy||!currentPassword||!validNewCustomerPassword(newPassword))return;
     setPasswordFailed(false);setPasswordBusy(true);
     try{
       await api('/account/password',{method:'PUT',body:JSON.stringify({currentPassword,newPassword})});
@@ -81,10 +81,10 @@ export function AccountSecurityPreferences(){
     <form className="account-profile-form" onSubmit={changePassword}>
       <h3>{tx(locale,'Changer le mot de passe','تغيير كلمة المرور','Change password')}</h3>
       <label>{tx(locale,'Mot de passe actuel','كلمة المرور الحالية','Current password')}<input required type="password" autoComplete="current-password" maxLength={1024} value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)}/></label>
-      <label>{tx(locale,'Nouveau mot de passe','كلمة المرور الجديدة','New password')}<input required type="password" autoComplete="new-password" minLength={15} maxLength={1024} value={newPassword} onChange={e=>setNewPassword(e.target.value)}/></label>
-      <small>{tx(locale,'15 caractères minimum. Vous devrez vous reconnecter après le changement.','15 حرفًا على الأقل. ستحتاج إلى تسجيل الدخول مجددًا بعد التغيير.','At least 15 characters. You will need to sign in again after the change.')}</small>
+      <label>{tx(locale,'Nouveau mot de passe','كلمة المرور الجديدة','New password')}<input required type="password" autoComplete="new-password" minLength={8} maxLength={1024} value={newPassword} onChange={e=>setNewPassword(e.target.value)}/></label>
+      <small>{tx(locale,'8 caractères minimum, avec une majuscule et un chiffre. Vous devrez vous reconnecter après le changement.','8 أحرف على الأقل، مع حرف لاتيني كبير ورقم. ستحتاج إلى تسجيل الدخول مجدداً بعد التغيير.','At least 8 characters, including an uppercase letter and a number. You will need to sign in again after the change.')}</small>
       {passwordFailed&&<p className="account-inline-error" role="alert">{tx(locale,'Changement impossible. Vérifiez votre mot de passe et réessayez.','تعذر التغيير. تحقق من كلمة المرور وحاول مجددًا.','Could not change password. Check your password and retry.')}</p>}
-      <button className="button secondary" disabled={passwordBusy} type="submit">{tx(locale,'Changer le mot de passe','تغيير كلمة المرور','Change password')}</button>
+      <button className="button secondary" disabled={passwordBusy||!currentPassword||!validNewCustomerPassword(newPassword)} type="submit">{tx(locale,'Changer le mot de passe','تغيير كلمة المرور','Change password')}</button>
     </form>
     <form className="account-profile-form" onSubmit={savePreference}>
       <h3>{tx(locale,'E-mails promotionnels','رسائل العروض الترويجية','Promotional email')}</h3>

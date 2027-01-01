@@ -1,5 +1,5 @@
 {
   "version": 1,
-  "include": ["/api/v1/*", "/marketing/unsubscribe"],
-  "exclude": []
+  "include": ["/", "/shop", "/product/*", "/about", "/delivery", "/privacy", "/contact", "/cart", "/checkout", "/wishlist", "/account", "/account/*", "/admin", "/admin/*", "/tracking", "/tracking/*", "/orders/*", "/robots.txt", "/sitemap.xml", "/api/v1/*", "/marketing/unsubscribe"],
+  "exclude": ["/assets/*", "/hero-still-*", "/favicon*", "/vite.svg"]
 }

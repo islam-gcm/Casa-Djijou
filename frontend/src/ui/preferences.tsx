@@ -6,9 +6,11 @@ type Preferences={locale:Locale;t:Translation;setLocale:(locale:Locale)=>void;th
 const Ctx=createContext<Preferences|null>(null);
 const read=(key:string)=>{try{return localStorage.getItem(key);}catch{return null;}};
 const store=(key:string,value:string)=>{try{localStorage.setItem(key,value);}catch{/* storage may be unavailable */}};
+export const initialLocale=(value:string|null):Locale=>value==='ar'||value==='en'?value:'fr';
+export const initialTheme=(value:string|null):Theme=>value==='dark'?'dark':'light';
 export function PreferenceProvider({children}:{children:ReactNode}){
-  const [locale,setLocaleState]=useState<Locale>(()=>{const v=read('cdj.locale');return v==='ar'||v==='en'?v:'fr';});
-  const [theme,setTheme]=useState<Theme>(()=>{const v=read('cdj.theme');return v==='dark'||v==='light'?v:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';});
+  const [locale,setLocaleState]=useState<Locale>(()=>initialLocale(read('cdj.locale')));
+  const [theme,setTheme]=useState<Theme>(()=>initialTheme(read('cdj.theme')));
   const t:Translation=(fr,ar,en)=>locale==='ar'?ar:locale==='en'?en:fr;
   useEffect(()=>{document.documentElement.lang=locale;document.documentElement.dir=locale==='ar'?'rtl':'ltr';},[locale]);
   useEffect(()=>{document.documentElement.dataset.theme=theme;document.querySelector('meta[name="theme-color"]')?.setAttribute('content',theme==='dark'?'#1d1c19':'#f7f3ec');},[theme]);

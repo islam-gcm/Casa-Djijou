@@ -4,9 +4,6 @@ import {BrowserRouter,Routes,Route,useLocation,Link} from 'react-router-dom';
 import {PreferenceProvider,useLocale} from './ui/preferences';
 import {ShopProvider} from './ui/shop';
 import {StoreLayout,HomePage,InfoPage,Wordmark,LocalePicker,ThemeSwitch} from './ui/Layout';
-import {CataloguePage,ProductPage} from './features/catalog';
-import {CartPage,CheckoutPage} from './features/checkout';
-import {AccountPage,AuthPage,EmailChangeConfirmPage,OrderPage,TrackingPage,WishlistPage} from './features/account';
 import {hostedClientCatalogue} from './features/admin/pilot-mode';
 import '@fontsource/cormorant-garamond/latin-400.css';
 import '@fontsource/cormorant-garamond/latin-400-italic.css';
@@ -17,6 +14,16 @@ import '@fontsource/dm-sans/latin-600.css';
 import './styles/global.css';
 import './styles/storefront.css';
 import './styles/button-motion.css';
+const CataloguePage=lazy(()=>import('./features/catalog').then(m=>({default:m.CataloguePage})));
+const ProductPage=lazy(()=>import('./features/catalog').then(m=>({default:m.ProductPage})));
+const CartPage=lazy(()=>import('./features/checkout').then(m=>({default:m.CartPage})));
+const CheckoutPage=lazy(()=>import('./features/checkout').then(m=>({default:m.CheckoutPage})));
+const AccountPage=lazy(()=>import('./features/account').then(m=>({default:m.AccountPage})));
+const AuthPage=lazy(()=>import('./features/account').then(m=>({default:m.AuthPage})));
+const EmailChangeConfirmPage=lazy(()=>import('./features/account').then(m=>({default:m.EmailChangeConfirmPage})));
+const OrderPage=lazy(()=>import('./features/account').then(m=>({default:m.OrderPage})));
+const TrackingPage=lazy(()=>import('./features/account').then(m=>({default:m.TrackingPage})));
+const WishlistPage=lazy(()=>import('./features/account').then(m=>({default:m.WishlistPage})));
 const AdminApp=lazy(()=>import('./features/admin').then(m=>({default:m.AdminApp})));
 function ScrollToTop(){const {pathname}=useLocation();useEffect(()=>{window.scrollTo(0,0);},[pathname]);return null;}
 function CataloguePrelaunch(){const {t}=useLocale();return <main className="section-wrap">

@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
+import {Suspense,useEffect,useRef,useState} from 'react';
 import {ArrowLeft,ArrowRight,ChevronDown,Heart,Menu,Search,ShoppingBag,UserRound,X,MessageCircle,MapPin,Play,Pause} from 'lucide-react';
 import {Link,Outlet,useLocation} from 'react-router-dom';
 import {useLocale} from './preferences';
@@ -6,7 +6,7 @@ import {useShop} from './shop';
 import {hostedPublicPreview} from '../features/admin/pilot-mode';
 import {useResource} from '../api/client';
 import type {Category,PublicPage} from '../api/types';
-import {ProductCard} from '../features/catalog';
+import {ProductCard} from '../features/catalog/ProductCard';
 import {whatsappContact,whatsappNumber,socialProfile} from './brand';
 import {SearchPanel} from './SearchPanel';
 import {BagDrawer,MobileNavigation} from './StoreDrawers';
@@ -96,7 +96,7 @@ export function StoreLayout(){
     </header>
     <MobileNavigation open={menu} onClose={()=>setMenu(false)} categories={availableCategories} preferences={<><LocalePicker/><ThemeSwitch/></>}/>
     <BagDrawer open={bag} onClose={()=>setBag(false)}/>
-    <main id="main" tabIndex={-1}><Outlet/></main>
+    <main id="main" tabIndex={-1}><Suspense fallback={<section className="section-wrap" role="status" aria-live="polite">{t("Chargement…","جارٍ التحميل…","Loading…")}</section>}><Outlet/></Suspense></main>
     <footer className="store-footer">
       <div className="footer-main">
         <div className="footer-brand"><Wordmark/><a className="footer-phone" href={whatsappContact(import.meta.env.VITE_WHATSAPP_NUMBER)} target="_blank" rel="noopener noreferrer" dir="ltr"><MessageCircle size={16}/>+{whatsappNumber(import.meta.env.VITE_WHATSAPP_NUMBER)}</a>{(instagram||tiktok)&&<div className="footer-socials">{instagram&&<a href={instagram} target="_blank" rel="noopener noreferrer">Instagram <span aria-hidden="true">↗</span></a>}{tiktok&&<a href={tiktok} target="_blank" rel="noopener noreferrer">TikTok <span aria-hidden="true">↗</span></a>}</div>}</div>
@@ -125,7 +125,7 @@ export function HomePage(){
   const Arrow=locale==='ar'?ArrowLeft:ArrowRight;
   return <>
     <section className="editorial-hero">
-      {showVideo?<video ref={video} autoPlay muted loop playsInline poster="/hero-still.png" onError={()=>setFailed(true)} className="hero-media" aria-hidden="true"><source src={videoUrl}/></video>:<img className="hero-media" src="/hero-still.png" alt="" fetchPriority="high"/>}
+      {showVideo?<video ref={video} autoPlay muted loop playsInline poster="/hero-still-1600.jpg" onError={()=>setFailed(true)} className="hero-media" aria-hidden="true"><source src={videoUrl}/></video>:<img className="hero-media" src="/hero-still-1600.jpg" srcSet="/hero-still-800.jpg 800w, /hero-still-1600.jpg 1600w" sizes="100vw" width={1600} height={900} alt="" fetchPriority="high" decoding="async"/>}
       <div className="hero-overlay"/>
       <div className="hero-content">
         <h1>{t('Le plaisir','متعة','The joy')}<em>{t(' d’être chez soi.',' البقاء في بيتك.',' of being home.')}</em></h1>

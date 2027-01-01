@@ -20,6 +20,14 @@ const accountFunctions = new Set([
 const ownerFunctions = new Set(["lock_configured_owner","read_admin_order_activity","admin_customer_directory_list","admin_customer_directory_detail","admin_customer_directory_orders","marketing_campaign_preview","marketing_campaign_prepare","marketing_campaign_history_list","marketing_campaign_history_detail"]);
 const allowedErrors = new Set(["42501","23505","23503","23514","22023","P0002","P0003","55P03","57014","40001","40P01"]);
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+// Fixed, parameterized, transaction-local setup. A single round trip replaces
+// four sequential setup calls on the bounded hosted connection. No request
+// input controls the settings, and the business SQL guard still denies set_config.
+export const hostedPreviewTransactionSetupSql = `SELECT
+  pg_catalog.set_config('statement_timeout','5000ms',true),
+  pg_catalog.set_config('lock_timeout','750ms',true),
+  pg_catalog.set_config('idle_in_transaction_session_timeout','6000ms',true),
+  pg_catalog.set_config('casa.store_id',$1,true)`;
 const denied=()=>Object.assign(new Error("Public-preview database operation denied"),{code:"42501"});
 const unavailable=()=>new Error("Public-preview database unavailable");
 const safeDriverError=(error:unknown)=>{
@@ -78,10 +86,7 @@ export function createHostedPreviewDatabase(pool:HostedClientCataloguePool,store
       try{
         conn=await pool.connect();
         await conn.query(readOnly?"BEGIN READ ONLY":"BEGIN");
-        await conn.query("SET LOCAL statement_timeout='5000ms'");
-        await conn.query("SET LOCAL lock_timeout='750ms'");
-        await conn.query("SET LOCAL idle_in_transaction_session_timeout='6000ms'");
-        await conn.query("SELECT set_config('casa.store_id',$1,true)",[storeId]);
+        await conn.query(hostedPreviewTransactionSetupSql,[storeId]);
       }catch(error){throw safeDriverError(error);}
       const client=conn;
       let active=true,busy:Promise<unknown>|undefined,tainted=false;

@@ -12,7 +12,7 @@ const prefix = `scrypt$v1$${N}$${r}$${p}`;
 export const validCustomerPassword = (value: unknown): value is string => {
   if (typeof value !== "string") return false;
   const normalized = value.normalize("NFC");
-  return [...normalized].length >= 15 && Buffer.byteLength(normalized, "utf8") <= 1024;
+  return [...normalized].length >= 8 && /[A-Z]/.test(normalized) && /[0-9]/.test(normalized) && Buffer.byteLength(normalized, "utf8") <= 1024;
 };
 
 const derive = (password: string, salt: Buffer): Promise<Buffer> => new Promise((resolve, reject) => {

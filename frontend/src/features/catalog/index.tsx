@@ -8,42 +8,14 @@ import { hostedPublicPreview } from '../admin/pilot-mode';
 import type { PublicProduct, Category, PublicPage } from '../../api/types';
 import { collectOptionGroups, galleryIndex, nextOptionFilters, parseOptionFilters, startingVariant, normalizePriceFilter } from './discovery';
 import './catalog.css';
+import {ProductCard} from './ProductCard';
+export {ProductCard} from './ProductCard';
 
 const copy = (t: (fr: string, ar: string, en: string) => string, fr: string, ar: string, en: string) => t(fr, ar, en);
 const money = (value: string, locale: string) => `${new Intl.NumberFormat(locale === 'ar' ? 'ar-DZ' : locale === 'en' ? 'en-DZ' : 'fr-DZ', { maximumFractionDigits: 2 }).format(Number(value))} DA`;
 const errorText = (error: ApiError | null, t: (fr: string, ar: string, en: string) => string) => error?.status === 404
   ? copy(t, 'Ce produit est introuvable.', 'هذا المنتج غير موجود.', 'This product could not be found.')
   : copy(t, 'Le catalogue est momentanément indisponible.', 'الكتالوج غير متاح حالياً.', 'The catalogue is temporarily unavailable.');
-
-export function ProductCard({ product }: { product: PublicProduct }) {
-  const { locale, t } = useLocale();
-  const { saved, toggleFavorite, sessionLoading } = useShop();
-  const prices = product.variants.map(v => Number(v.sell_price_dzd)).filter(Number.isFinite);
-  const fromPrice = prices.length ? Math.min(...prices) : null;
-  const sale = product.variants.some(v => v.on_sale);
-  const available = product.variants.some(v => v.availability.in_stock);
-  const images = [...product.images].sort((a, b) => a.sort_order - b.sort_order);
-  const image = images[0];
-  const secondImage = images[1];
-  const favorite = saved.includes(product.id);
-  const initialVariant=startingVariant(product.variants);
-  const productLink=`/product/${encodeURIComponent(product.slug)}${initialVariant?`?variant=${encodeURIComponent(initialVariant.id)}`:''}`;
-  return <article className="catalog-card" dir={locale === 'ar' ? 'rtl' : 'ltr'}>
-    <Link className={`catalog-card-photo${secondImage?' has-secondary':''}`} to={productLink} aria-label={product.name}>
-      {image ? <img className="catalog-card-image primary-image" src={image.url} alt={image.alt_text || product.name} loading="lazy" /> : <span className="catalog-photo-empty" aria-hidden="true" />}
-      {secondImage && <img className="catalog-card-image secondary-image" src={secondImage.url} alt={secondImage.alt_text || product.name} loading="lazy" aria-hidden="true" />}
-      {sale && <span className="catalog-sale">{t('Promotion','عرض','Sale')}</span>}
-      <span className="catalog-card-quick">{t('Voir le produit','عرض المنتج','View product')} <ArrowRight size={14}/></span>
-    </Link>
-    {<button disabled={sessionLoading} className={`catalog-favorite${favorite ? ' is-saved' : ''}`} aria-pressed={favorite} aria-label={favorite ? copy(t, 'Retirer des favoris', 'إزالة من المفضلة', 'Remove from favorites') : copy(t, 'Ajouter aux favoris', 'أضف إلى المفضلة', 'Add to favorites')} onClick={() => void toggleFavorite(product.id)}><Heart size={18} fill={favorite ? 'currentColor' : 'none'} /></button>}
-    <div className="catalog-card-copy">
-      <p className="catalog-card-category">{product.categories[0]?.name ?? ''}</p>
-      <Link to={productLink} className="catalog-card-name">{product.name}</Link>
-      <div className="catalog-card-price"><strong>{prices.some(price=>price!==prices[0])&&<small>{t("À partir de","ابتداءً من","From")} </small>}{fromPrice===null?"—":money(String(fromPrice),locale)}</strong></div>
-      {!available && <span className="catalog-stock-muted">{t("Épuisé","غير متوفر","Out of stock")}</span>}
-    </div>
-  </article>;
-}
 
 function CategoryBranch({category,categories,active,onChoose}:{category:Category;categories:Category[];active:string|null;onChoose:(slug:string)=>void}) {
   const children=categories.filter(item=>item.parentSlug===category.slug).sort((a,b)=>a.sortOrder-b.sortOrder||a.name.localeCompare(b.name));
@@ -149,7 +121,12 @@ export function ProductPage() {
   const maximum=Math.floor(Number(resolvedVariant?.availability.total_quantity??0));
   const selectedQuantity=Math.min(quantity,Math.max(1,maximum));
   const line=resolvedVariant&&product&&maximum>=1&&!requestedVariantMissing?{productId:product.id,variantId:resolvedVariant.id,slug:product.slug,name:product.name,variantLabel:resolvedVariant.options.map(o=>o.label).join(' · ')||t('Standard','قياسي','Standard'),image:currentImage?.url,priceDzd:resolvedVariant.sell_price_dzd,quantity:selectedQuantity,stock:resolvedVariant.availability.total_quantity}:null;
-  const share = async () => { const url = window.location.href; try { if (navigator.share) await navigator.share({ title: product?.name, url }); else await navigator.clipboard.writeText(url); } catch { /* A dismissed native share sheet is not an error state. */ } };
+  // Share only a clean product URL, never transient filter, tracking or fragment data.
+  const shareOrigin=window.location.hostname==='casa-djijou.pages.dev'||window.location.hostname==='www.casadjijou.com'?'https://casadjijou.com':window.location.origin;
+  const shareUrl=product?`${shareOrigin}/product/${encodeURIComponent(product.slug)}`:'';
+  const [shareNotice,setShareNotice]=useState('');
+  useEffect(()=>{if(!shareNotice)return;const id=window.setTimeout(()=>setShareNotice(''),3000);return()=>window.clearTimeout(id);},[shareNotice]);
+  const share = async () => { if(!product||!shareUrl)return;try { if (navigator.share) await navigator.share({ title: `${product.name} | Casa Djijou`, url:shareUrl }); else {await navigator.clipboard.writeText(shareUrl);setShareNotice(t('Lien copié.','تم نسخ الرابط.','Link copied.'));} } catch (error) { if(!(error instanceof DOMException&&error.name==='AbortError'))setShareNotice(t('Partage indisponible.','المشاركة غير متاحة.','Sharing unavailable.')); } };
   if (loading) return <section className="section-wrap catalog-product-loading" dir={locale === 'ar' ? 'rtl' : 'ltr'}><div className="catalog-skeleton product-skeleton"/><div className="catalog-skeleton product-skeleton-copy"/></section>;
   if (error || !product || !resolvedVariant) return <section className="section-wrap catalog-state" dir={locale === 'ar' ? 'rtl' : 'ltr'}><div className="state-box"><h1>{errorText(error, t)}</h1><button className="button secondary" onClick={reload}>{copy(t, 'Réessayer', 'حاول مجدداً', 'Try again')}</button><Link className="button" to="/shop">{copy(t, 'Retour à la collection', 'العودة إلى المجموعة', 'Back to the collection')}</Link></div></section>;
   const favorite = saved.includes(product.id);
@@ -165,7 +142,8 @@ export function ProductPage() {
         {optionTypes.length>0&&<span className="sr-only" aria-live="polite">{resolvedVariant.options.map(option=>option.label).join(' · ')}</span>}
         <p className={`catalog-stock ${resolvedVariant.availability.in_stock ? 'available' : 'unavailable'}`}>{resolvedVariant.availability.in_stock ? `${copy(t, 'En stock', 'متوفر', 'In stock')} · ${resolvedVariant.availability.total_quantity}` : copy(t, 'Indisponible', 'غير متوفر', 'Unavailable')}</p>
         <label className="catalog-qty">{t('Quantité','الكمية','Quantity')}<input type="number" min="1" max={Math.max(1,maximum)} value={selectedQuantity} disabled={maximum<1} onChange={e=>{const n=Number(e.target.value);if(Number.isSafeInteger(n)&&n>=1)setQuantity(Math.min(n,Math.max(1,maximum)));}}/></label><div className="catalog-actions"><button className="button primary" disabled={!resolvedVariant.availability.in_stock||!line} onClick={() => line && add(line)}><ShoppingBag size={17}/>{copy(t, 'Ajouter au panier', 'أضف إلى السلة', 'Add to cart')}</button><button className="button secondary" disabled={!resolvedVariant.availability.in_stock||!line} onClick={() => { if (line) buy(line); }}>{hostedPublicPreview?t('Calculer le total','حساب الإجمالي','Review total'):copy(t,'Acheter maintenant','شراء الآن','Buy now')}</button></div>
-        <div className="catalog-product-tools">{<button disabled={sessionLoading} onClick={() => void toggleFavorite(product.id)}><Heart size={17} fill={favorite ? 'currentColor' : 'none'}/>{favorite ? copy(t, 'Enregistré', 'تم الحفظ', 'Saved') : copy(t, 'Ajouter aux favoris', 'أضف إلى المفضلة', 'Save to favorites')}</button>}<a href={'https://wa.me/?text='+encodeURIComponent(product.name+' '+window.location.origin+'/product/'+encodeURIComponent(product.slug))} target="_blank" rel="noopener noreferrer"><Share2 size={17}/>{t('Partager sur WhatsApp','مشاركة عبر واتساب','Share on WhatsApp')}</a><button onClick={() => void share()}><Share2 size={17}/>{copy(t, 'Partager le produit', 'مشاركة المنتج', 'Share product')}</button></div>
+        <div className="catalog-product-tools">{<button disabled={sessionLoading} onClick={() => void toggleFavorite(product.id)}><Heart size={17} fill={favorite ? 'currentColor' : 'none'}/>{favorite ? copy(t, 'Enregistré', 'تم الحفظ', 'Saved') : copy(t, 'Ajouter aux favoris', 'أضف إلى المفضلة', 'Save to favorites')}</button>}<a href={'https://wa.me/?text='+encodeURIComponent(product.name+' | Casa Djijou '+shareUrl)} target="_blank" rel="noopener noreferrer"><Share2 size={17}/>{t('Partager sur WhatsApp','مشاركة عبر واتساب','Share on WhatsApp')}</a><button onClick={() => void share()}><Share2 size={17}/>{copy(t, 'Partager le produit', 'مشاركة المنتج', 'Share product')}</button></div>
+        {shareNotice&&<p className="catalog-small-muted" role="status">{shareNotice}</p>}
       </div>
     </div>
   </section>;

@@ -60,7 +60,8 @@ export function hostedPublicPreviewConfig(env:NodeJS.ProcessEnv){
   if(!templateIds)throw Error("Public preview requires complete reviewed transactional template IDs");
   const emailChangeTemplateIds=readBrevoEmailChangeTemplateIds(env,templateIds);
   return {...catalogue,origin,secret,apiKey,apiId,apiToken,templateIds,emailChangeTemplateIds,
-    poolConfig:{...catalogue.poolConfig,application_name:"casa_djijou_public_preview"}};
+    // The account outbox polls every 10s. Keep the single reviewed connection reusable between polls, rather than reconnecting on each idle interval.
+    poolConfig:{...catalogue.poolConfig,application_name:"casa_djijou_public_preview",idleTimeoutMillis:30000}};
 }
 
 /** Structurally remove persistence and quote consumption even if a future

@@ -1,4 +1,5 @@
 import {useCallback,useEffect,useState} from 'react';
+import {createCategoryRequestPool} from './category-request';
 import {hostedPublicPreview} from '../features/admin/pilot-mode';
 import {publicPreviewBlocksOrderPlacement} from '../features/checkout/preview-policy';
 
@@ -23,6 +24,7 @@ export async function api<T>(path:string,init:RequestInit={}):Promise<T>{
   if(!('data' in envelope))throw new ApiError(response.status,'INVALID_RESPONSE',envelope.request_id);
   return envelope.data as T;
 }
+const categoryRequest=createCategoryRequestPool<unknown>((path,signal)=>api(path,{signal}));
 export function useResource<T>(path:string|null){
   const [version,setVersion]=useState(0);
   const [state,setState]=useState<{path:string|null;data?:T;error:ApiError|null;loading:boolean}>({path:null,error:null,loading:false});
@@ -31,7 +33,8 @@ export function useResource<T>(path:string|null){
     if(!path){setState({path:null,error:null,loading:false});return;}
     const ctrl=new AbortController();
     setState({path,error:null,loading:true});
-    api<T>(path,{signal:ctrl.signal}).then(data=>{
+    const request=/^\/catalog\/categories\?locale=(fr|en|ar)$/.test(path)?categoryRequest(path,ctrl.signal) as Promise<T>:api<T>(path,{signal:ctrl.signal});
+    request.then(data=>{
       if(!ctrl.signal.aborted)setState({path,data,error:null,loading:false});
     }).catch(error=>{
       if(!ctrl.signal.aborted)setState({path,error:error instanceof ApiError?error:new ApiError(0,'NETWORK_UNAVAILABLE'),loading:false});
