@@ -1,4 +1,5 @@
 import type { YalidineHttpReader } from "../../models/delivery/yalidine-rate.model.js";
+import { ceilCustomerPriceMinor } from "../customer-cash-pricing.service.js";
 import { readYalidineBaseRates } from "./yalidine-rate.service.js";
 
 export type DeliveryWilaya = { id: number; name: string };
@@ -128,7 +129,8 @@ export const createYalidineDeliveryService = (reader: YalidineHttpReader, now: (
     const cachedReader:YalidineHttpReader={get:async <T>(path:string)=>{if(path!==endpoint)throw new Error("Mismatched fee route");return {data:feeData.data as T};}};
     const result=await readYalidineBaseRates(cachedReader,route,()=>new Date(feeData.observedAt));
     if(result.status!=="available") return null;
-    const feeMinor=service==="home"?result.rates.expressHomeMinor:result.rates.expressDeskMinor;
+    const rawFeeMinor=service==="home"?result.rates.expressHomeMinor:result.rates.expressDeskMinor;
+    const feeMinor=ceilCustomerPriceMinor(rawFeeMinor);
     // The checkout fee cannot outlive underlying verified geography/center
     // evidence: use the oldest constituent observation, never the response time.
     const observedNow=now(),oldest=Math.min(location.observedAt,centerPage?.observedAt??feeData.observedAt,feeData.observedAt);

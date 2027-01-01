@@ -13,7 +13,7 @@ export function ProductCard({ product }: { product: PublicProduct }) {
   const { saved, toggleFavorite, sessionLoading } = useShop();
   const prices = product.variants.map(v => Number(v.sell_price_dzd)).filter(Number.isFinite);
   const fromPrice = prices.length ? Math.min(...prices) : null;
-  const sale = product.variants.some(v => v.on_sale);
+  const sale = product.variants.some(v => v.on_sale && Number(v.sale_discount_dzd)>0);
   const available = product.variants.some(v => v.availability.in_stock);
   const images = [...product.images].sort((a, b) => a.sort_order - b.sort_order);
   const image = images[0];

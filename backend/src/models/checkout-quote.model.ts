@@ -29,6 +29,7 @@ export type CheckoutQuoteInput = {
   destinationWilayaId: string;
   destinationCommuneId: string;
   carrierQuote: YalidineFeeQuote | null;
+  roundCustomerMerchandise?: boolean;
   now: string;
   appliedCodes: readonly string[];
   promotion?: Promotion;

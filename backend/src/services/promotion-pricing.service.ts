@@ -1,4 +1,5 @@
 import type { PromotionPricingInput, PromotionPricingResult } from "../models/promotion.model.js";
+import { CUSTOMER_CASH_INCREMENT_MINOR } from "./customer-cash-pricing.service.js";
 import { isValidUtcTimestamp } from "./utc-timestamp.service.js";
 
 const isSafeNonnegativeInteger = (value: unknown): value is number =>
@@ -17,7 +18,8 @@ export const calculatePromotionPricing = (input: PromotionPricingInput): Promoti
   for (const line of input.lines) {
     if (!line || typeof line.productId !== "string" || line.productId.length === 0 ||
         !isSafeNonnegativeInteger(line.quantity) || line.quantity === 0 ||
-        !isSafeNonnegativeInteger(line.unitPriceMinor)) return invalid();
+        !isSafeNonnegativeInteger(line.unitPriceMinor) ||
+        (input.roundCustomerMerchandise && BigInt(line.unitPriceMinor) % CUSTOMER_CASH_INCREMENT_MINOR !== 0n)) return invalid();
     merchandiseSubtotal += BigInt(line.quantity) * BigInt(line.unitPriceMinor);
     if (merchandiseSubtotal > BigInt(Number.MAX_SAFE_INTEGER)) return invalid();
   }
@@ -63,6 +65,12 @@ export const calculatePromotionPricing = (input: PromotionPricingInput): Promoti
     if (discount > eligibleSubtotal) discount = eligibleSubtotal;
   }
 
+  if (input.roundCustomerMerchandise) {
+    // Rounded customer units make the undiscounted subtotal a cash multiple.
+    // Reduce the coupon by its remainder rather than adding an unaccounted surcharge.
+    if (merchandiseSubtotal % CUSTOMER_CASH_INCREMENT_MINOR !== 0n || BigInt(input.deliveryFeeMinor) % CUSTOMER_CASH_INCREMENT_MINOR !== 0n) return invalid();
+    discount = discount / CUSTOMER_CASH_INCREMENT_MINOR * CUSTOMER_CASH_INCREMENT_MINOR;
+  }
   const total = merchandiseSubtotal - discount + BigInt(input.deliveryFeeMinor);
   if (total > BigInt(Number.MAX_SAFE_INTEGER)) return invalid();
   return {

@@ -19,6 +19,8 @@ export type PromotionPricingLine = { productId: string; quantity: number; unitPr
 export type PromotionPricingInput = {
   lines: readonly PromotionPricingLine[];
   deliveryFeeMinor: number;
+  /** Apply only to a new customer checkout; legacy accounting remains exact. */
+  roundCustomerMerchandise?: boolean;
   now: string;
   appliedCodes: readonly string[];
   promotion?: Promotion;

@@ -1,3 +1,4 @@
+import { ceilCustomerPriceMinor } from "../../services/customer-cash-pricing.service.js";
 import type { QueryExecutor } from "../catalog/trackiha-source.model.js";
 import type { TransactionalQueryExecutor } from "../database.model.js";
 import type { YalidineDeliveryService } from "../../services/delivery/yalidine-delivery.service.js";
@@ -13,7 +14,7 @@ const one=async<T>(tx:QueryExecutor,statement:string,values:readonly unknown[]):
 export const createCheckoutDeliveryRepository=(db:TransactionalQueryExecutor,storeId:string)=>{
   if(!uuid.test(storeId))throw new Error("Invalid delivery store");
   return {async persist(scopeKey:string,quote:LiveQuote){
-    if(!/^[0-9a-f]{64}$/.test(scopeKey)||quote.source!=="yalidine"||quote.policy!=="customer_base_express_tariff"||quote.originWilayaCode!==16||!Number.isSafeInteger(quote.feeMinor)||quote.feeMinor<0)throw new Error("Invalid trusted quote");
+    if(!/^[0-9a-f]{64}$/.test(scopeKey)||quote.source!=="yalidine"||quote.policy!=="customer_base_express_tariff"||quote.originWilayaCode!==16||!Number.isSafeInteger(quote.feeMinor)||ceilCustomerPriceMinor(quote.feeMinor)!==quote.feeMinor)throw new Error("Invalid trusted quote");
     // Algeria's merchant tariff day is UTC+01:00, matching the SQL quote validation.
     const day=new Date(Date.parse(quote.fetchedAt)+3600_000).toISOString().slice(0,10),nextDay=new Date(`${day}T00:00:00.000+01:00`);nextDay.setUTCDate(nextDay.getUTCDate()+1);
     const expiresAt=new Date(Math.min(Date.parse(quote.expiresAt),nextDay.getTime())).toISOString();

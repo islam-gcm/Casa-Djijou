@@ -1,5 +1,6 @@
 import type { CheckoutTrustedSourceLoader } from "../checkout-placement-repository.model.js";
 import { parseTrackihaDzdMinor } from "../../services/trackiha-money.service.js";
+import { ceilCustomerPriceMinor } from "../../services/customer-cash-pricing.service.js";
 import { automaticSalePrice } from "../../services/automatic-sale-pricing.service.js";
 import type { PromotionDiscount } from "../promotion.model.js";
 
@@ -16,8 +17,9 @@ export const loadCheckoutSource:CheckoutTrustedSourceLoader=async(tx,storeId,var
   return rows.flatMap(row=>{
     const price=parseTrackihaDzdMinor(row.unit_price_dzd);
     if(price===null)return [];
+    const base=ceilCustomerPriceMinor(price);if(base===null||base>999_999_999_999)return [];
     const rule:PromotionDiscount|null=row.sale_id?(row.discount_kind==="fixed_dzd"?{kind:"fixed",amountMinor:Number(row.fixed_amount_minor)}:{kind:"percentage",basisPoints:row.percentage_basis_points??0}):null;
     const computed=automaticSalePrice(price,rule);if(!computed)return [];
-    return [{variantId:row.variant_id,productId:row.product_id,sourceProductId:row.source_product_id,sourceBarcode:row.source_barcode,productName:row.product_name,variantLabel:row.variant_label,...computed,baseUnitPriceMinor:price,...(row.sale_id?{automaticSaleId:row.sale_id}:{}),...(row.valid_until?{commercialValidUntil:new Date(row.valid_until).toISOString()}:{}),sellableQuantity:row.sellable_quantity,active:row.active===true}];
+    return [{variantId:row.variant_id,productId:row.product_id,sourceProductId:row.source_product_id,sourceBarcode:row.source_barcode,productName:row.product_name,variantLabel:row.variant_label,...computed,baseUnitPriceMinor:base,...(row.sale_id?{automaticSaleId:row.sale_id}:{}),...(row.valid_until?{commercialValidUntil:new Date(row.valid_until).toISOString()}:{}),sellableQuantity:row.sellable_quantity,active:row.active===true}];
   });
 };

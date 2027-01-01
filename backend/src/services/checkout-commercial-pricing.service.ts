@@ -1,5 +1,6 @@
 import type { LockedPromotion, TrustedSellableLine } from "../models/checkout-placement.model.js";
 import type { CheckoutDeliveryService, CheckoutMoneySnapshot, YalidineFeeQuote } from "../models/checkout-quote.model.js";
+import { ceilCustomerPriceMinor } from "./customer-cash-pricing.service.js";
 import { assembleCheckoutQuote } from "./checkout-quote.service.js";
 import { carrierCanRepresentPurchase } from "./checkout-carrier-compatibility.service.js";
 
@@ -64,6 +65,13 @@ export const calculateCheckoutCommercialPricing = (input: {
   const validation = validateCheckoutSellableLines(input.selections, input.rows);
   if (validation.status !== "valid") return validation;
   const { byId } = validation;
+  // Do not reprice an immutable delivery quote or a trusted unit at placement.
+  // Older non-rounded quotes must be refreshed and accepted before checkout.
+  if (input.rows.some(row => ceilCustomerPriceMinor(row.unitPriceMinor) !== row.unitPriceMinor ||
+      ceilCustomerPriceMinor(row.baseUnitPriceMinor??row.unitPriceMinor) !== (row.baseUnitPriceMinor??row.unitPriceMinor)))
+    return {status:"rejected",reason:"PRICING_CHANGED"};
+  if (input.carrierQuote && ceilCustomerPriceMinor(input.carrierQuote.feeMinor) !== input.carrierQuote.feeMinor)
+    return {status:"rejected",reason:"QUOTE_UNAVAILABLE"};
   const promoCode = input.promoCode;
   if (promoCode && !input.promotion) return { status: "rejected", reason: "PRICING_CHANGED" };
   if (promoCode && (!input.promotion || !input.promotion.promotion || !Array.isArray(input.promotion.promotion.eligibleProductIds) ||
@@ -78,7 +86,7 @@ export const calculateCheckoutCommercialPricing = (input: {
     lines: input.selections.map(line => ({ variantId: line.variantId, productId: byId.get(line.variantId)!.productId, quantity: line.quantity, unitPriceMinor: byId.get(line.variantId)!.unitPriceMinor })),
     deliveryService: input.deliveryService, originWilayaId: input.originWilayaId,
     destinationWilayaId: input.destinationWilayaId, destinationCommuneId: input.destinationCommuneId,
-    carrierQuote: input.carrierQuote, now: input.now, appliedCodes: promoCode ? [promoCode] : [],
+    carrierQuote: input.carrierQuote, roundCustomerMerchandise:true, now: input.now, appliedCodes: promoCode ? [promoCode] : [],
     ...(eligiblePromotion ? { promotion: eligiblePromotion } : {}), observedTotalUsage: input.promotion?.totalUsage ?? 0,
   });
   if (quote.status !== "quoted") return { status: "rejected", reason: quote.reason === "PRICING_CHANGED" ? "PRICING_CHANGED" : "QUOTE_UNAVAILABLE" };

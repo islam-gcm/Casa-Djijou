@@ -1,4 +1,5 @@
 import type { CheckoutQuoteInput, CheckoutQuoteResult } from "../models/checkout-quote.model.js";
+import { CUSTOMER_CASH_INCREMENT_MINOR } from "./customer-cash-pricing.service.js";
 import { calculatePromotionPricing } from "./promotion-pricing.service.js";
 import { isValidUtcTimestamp } from "./utc-timestamp.service.js";
 
@@ -56,6 +57,7 @@ export const assembleCheckoutQuote = (input: CheckoutQuoteInput): CheckoutQuoteR
   const pricing = calculatePromotionPricing({
     lines: input.lines.map(({ productId, quantity, unitPriceMinor }) => ({ productId, quantity, unitPriceMinor })),
     deliveryFeeMinor: carrier.feeMinor,
+    ...(input.roundCustomerMerchandise ? {roundCustomerMerchandise:true} : {}),
     now: input.now,
     appliedCodes: input.appliedCodes,
     ...(input.promotion === undefined ? {} : { promotion: input.promotion }),
@@ -76,7 +78,10 @@ export const assembleCheckoutQuote = (input: CheckoutQuoteInput): CheckoutQuoteR
   const eligibleGross = eligibleIndexes.reduce((sum, index) => sum + lineGross[index]!, 0n);
   const allocated = snapshotLines.map(() => 0n);
   if (pricing.discountMinor > 0 && eligibleGross > 0n) {
-    const discount = BigInt(pricing.discountMinor);
+    // Allocate whole cash increments for new customer quotes, preserving
+    // exact centime allocation for the existing generic accounting helper.
+    const increment = input.roundCustomerMerchandise ? CUSTOMER_CASH_INCREMENT_MINOR : 1n;
+    const discount = BigInt(pricing.discountMinor) / increment;
     const shares = eligibleIndexes.map((index) => {
       const product = discount * lineGross[index]!;
       const floor = product / eligibleGross;
@@ -89,10 +94,10 @@ export const assembleCheckoutQuote = (input: CheckoutQuoteInput): CheckoutQuoteR
       const rightId = snapshotLines[b.index]!.variantId;
       return leftId < rightId ? -1 : leftId > rightId ? 1 : 0;
     });
-    for (const share of shares) allocated[share.index] = share.floor;
+    for (const share of shares) allocated[share.index] = share.floor * increment;
     for (const share of byRemainder) {
       if (remaining === 0n) break;
-      allocated[share.index] = allocated[share.index]! + 1n;
+      allocated[share.index] = allocated[share.index]! + increment;
       remaining -= 1n;
     }
   }
