@@ -9,7 +9,7 @@ export const normalizeCheckoutRecipientName=(value:unknown):string|null=>{
   if(!carrierText(value,160))return null;
   const [given,...family]=value.split(/\s+/);
   const surname=family.join(" ");
-  if(!carrierText(given,80)||!carrierText(surname,80))return null;
+  if(!carrierText(given,80)||!carrierText(surname,80)||/\p{N}/u.test(value)||!/\p{L}/u.test(given)||!/\p{L}/u.test(surname))return null;
   const normalized=`${given} ${surname}`;
   return normalized.length<=160?normalized:null;
 };
