@@ -1,5 +1,6 @@
 import {useCallback,useEffect,useState} from 'react';
 import {createCategoryRequestPool} from './category-request';
+import {createAccountReadQueue} from './account-read-queue';
 import {hostedPublicPreview} from '../features/admin/pilot-mode';
 import {publicPreviewBlocksOrderPlacement} from '../features/checkout/preview-policy';
 
@@ -9,7 +10,12 @@ export class ApiError extends Error {
   }
 }
 type Envelope<T>={data?:T;error?:{code?:string};request_id?:string};
+const accountReads=createAccountReadQueue(2);
 export async function api<T>(path:string,init:RequestInit={}):Promise<T>{
+  if((init.method??'GET').toUpperCase()==='GET'&&path.startsWith('/account/'))return accountReads(()=>request<T>(path,init),init.signal);
+  return request<T>(path,init);
+}
+async function request<T>(path:string,init:RequestInit):Promise<T>{
   if(!path.startsWith('/')||path.startsWith('//'))throw new ApiError(0,'INVALID_REQUEST');
   if(publicPreviewBlocksOrderPlacement(hostedPublicPreview,path,init.method))throw new ApiError(403,'CHECKOUT_UNAVAILABLE');
   // Account mutations without parameters still require a JSON body at the server's origin/CSRF guard.
